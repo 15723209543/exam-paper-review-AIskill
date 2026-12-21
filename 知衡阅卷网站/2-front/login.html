@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>知衡阅卷 · 登录</title>
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/login.css">
+</head>
+<body class="login_body">
+  <div class="login_wrap">
+
+    <!-- 绿色区域：欢迎 -->
+    <section class="welcome_card">
+      <span class="welcome_tag">多模态识别 ＋ 大语言模型 · 多学科阅卷</span>
+      <h1 class="welcome_title art_text">欢迎来到<br>知衡阅卷</h1>
+      <p class="welcome_sub">上传试卷图片和答题内容，结合 PPT、教材等资料批改试卷，给出分数、错误原因和正确答案。</p>
+      <div class="welcome_list">
+        <div class="welcome_item"><span class="icon">📋</span>材料清点</div>
+        <div class="welcome_item"><span class="icon">🔍</span>题目识别</div>
+        <div class="welcome_item"><span class="icon">🧮</span>独立求解</div>
+        <div class="welcome_item"><span class="icon">✍️</span>逐题批阅</div>
+        <div class="welcome_item"><span class="icon">🩺</span>失分诊断</div>
+        <div class="welcome_item"><span class="icon">📖</span>知识精讲</div>
+        <div class="welcome_item"><span class="icon">🔧</span>原思路订正</div>
+        <div class="welcome_item"><span class="icon">📄</span>整卷报告</div>
+      </div>
+    </section>
+
+    <!-- 红色区域：系统亮点（自行排版） -->
+    <section class="showcase_card">
+      <div class="showcase_title">✦ 知衡阅卷能做什么</div>
+      <div class="showcase_row">
+        <span>每道题固定八项</span>
+        <span>PPT 为最高知识依据</span>
+        <span>逐步给过程分</span>
+        <span>原思路优先订正</span>
+        <span>整卷报告一键下载</span>
+        <span>多学科适配</span>
+      </div>
+    </section>
+
+    <!-- 蓝色区域：登录 + 注册 -->
+    <section class="auth_card">
+      <div class="auth_tabs">
+        <button class="auth_tab active" data-tab="login">登 录</button>
+        <button class="auth_tab" data-tab="register">注 册</button>
+      </div>
+
+      <div id="form_login">
+        <div class="form_row">
+          <label for="login_user">用户名</label>
+          <input id="login_user" type="text" placeholder="请输入用户名" autocomplete="username">
+        </div>
+        <div class="form_row">
+          <label for="login_pwd">密码</label>
+          <input id="login_pwd" type="password" placeholder="请输入密码" autocomplete="current-password">
+        </div>
+        <div class="form_row">
+          <label for="login_code">验证码</label>
+          <div class="captcha_row">
+            <input id="login_code" type="text" maxlength="4" placeholder="4 位验证码">
+            <div class="captcha_img" id="captcha_box" title="看不清？点一下换一张"></div>
+          </div>
+          <div class="captcha_tip">看不清？点图片换一张</div>
+        </div>
+        <button class="auth_submit" id="btn_login">登 录</button>
+      </div>
+
+      <div id="form_register" class="hidden">
+        <div class="form_row">
+          <label for="reg_user">用户名</label>
+          <input id="reg_user" type="text" placeholder="2–20 位，字母、数字、下划线或汉字" autocomplete="off">
+        </div>
+        <div class="form_row">
+          <label for="reg_pwd">密码</label>
+          <input id="reg_pwd" type="password" placeholder="6–20 位" autocomplete="new-password">
+        </div>
+        <div class="form_row">
+          <label for="reg_pwd2">确认密码</label>
+          <input id="reg_pwd2" type="password" placeholder="再输一次密码" autocomplete="new-password">
+        </div>
+        <div class="form_row">
+          <label for="reg_code">验证码</label>
+          <div class="captcha_row">
+            <input id="reg_code" type="text" maxlength="4" placeholder="4 位验证码">
+            <div class="captcha_img" id="captcha_box2" title="看不清？点一下换一张"></div>
+          </div>
+        </div>
+        <button class="auth_submit" id="btn_register">注 册</button>
+      </div>
+
+      <div class="auth_msg" id="auth_msg"></div>
+    </section>
+
+    <div class="login_foot">知衡阅卷 · 基于多模态识别与大语言模型的多学科试卷智能批阅与知识诊断系统</div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/login.js"></script>
+</body>
+</html>

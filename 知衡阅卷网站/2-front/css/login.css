@@ -1,0 +1,259 @@
+/* 知衡阅卷 登录页 */
+
+.login_body {
+  min-height: 100%;
+  background:
+    radial-gradient(circle at 12% 18%, rgba(79, 142, 240, 0.35), transparent 42%),
+    radial-gradient(circle at 88% 82%, rgba(18, 161, 80, 0.22), transparent 46%),
+    linear-gradient(135deg, #0a2757 0%, #13479c 55%, #1c63c9 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+}
+
+.login_wrap {
+  width: min(1200px, 100%);
+  display: grid;
+  grid-template-columns: 1.08fr 0.92fr;
+  grid-template-rows: auto auto;
+  gap: 22px;
+}
+
+/* 绿色区域：欢迎 */
+.welcome_card {
+  grid-row: 1 / span 2;
+  border-radius: 26px;
+  padding: 46px 44px;
+  background:
+    radial-gradient(circle at 85% 10%, rgba(255, 255, 255, 0.45), transparent 45%),
+    linear-gradient(160deg, #18b566 0%, #12a150 45%, #0b7f3c 100%);
+  color: #fff;
+  box-shadow: 0 26px 60px rgba(4, 54, 27, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  position: relative;
+  overflow: hidden;
+}
+
+.welcome_card::after {
+  content: "";
+  position: absolute;
+  right: -90px;
+  bottom: -90px;
+  width: 260px;
+  height: 260px;
+  border-radius: 50%;
+  border: 34px solid rgba(255, 255, 255, 0.14);
+}
+
+.welcome_tag {
+  align-self: flex-start;
+  font-size: 15px;
+  letter-spacing: 2px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+.welcome_title {
+  font-size: 64px;
+  line-height: 1.18;
+}
+
+.welcome_sub {
+  font-size: 21px;
+  line-height: 1.7;
+  opacity: 0.96;
+}
+
+.welcome_list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 18px;
+  margin-top: 4px;
+  z-index: 1;
+}
+
+.welcome_item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  background: rgba(255, 255, 255, 0.13);
+  border-radius: 14px;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.welcome_item span.icon {
+  font-size: 22px;
+}
+
+/* 红色区域：系统亮点（自行排版） */
+.showcase_card {
+  border-radius: 24px;
+  padding: 24px 28px;
+  background: linear-gradient(135deg, #e0512f 0%, #c9354c 55%, #a7295c 100%);
+  color: #fff;
+  box-shadow: 0 18px 40px rgba(124, 26, 43, 0.42);
+}
+
+.showcase_title {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  margin-bottom: 12px;
+}
+
+.showcase_row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.showcase_row span {
+  background: rgba(255, 255, 255, 0.16);
+  padding: 5px 14px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+/* 蓝色区域：登录 + 注册 */
+.auth_card {
+  border-radius: 26px;
+  padding: 34px 36px 30px;
+  background: linear-gradient(165deg, #2a79e8 0%, #1657b8 60%, #0d3f8e 100%);
+  box-shadow: 0 26px 60px rgba(4, 30, 70, 0.5);
+  color: #fff;
+}
+
+.auth_tabs {
+  display: flex;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  padding: 6px;
+  border-radius: 16px;
+  margin-bottom: 24px;
+}
+
+.auth_tab {
+  flex: 1;
+  padding: 12px 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 19px;
+  font-weight: 700;
+  border-radius: 11px;
+}
+
+.auth_tab:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.auth_tab.active {
+  background: #fff;
+  color: var(--blue_main);
+}
+
+.form_row {
+  margin-bottom: 16px;
+}
+
+.form_row label {
+  display: block;
+  font-size: 15px;
+  margin-bottom: 7px;
+  opacity: 0.92;
+}
+
+.captcha_row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.captcha_row input {
+  flex: 1;
+  text-transform: uppercase;
+  letter-spacing: 4px;
+}
+
+.captcha_img {
+  width: 132px;
+  height: 48px;
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: pointer;
+  flex-shrink: 0;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  background: #eef4ff;
+}
+
+.captcha_img svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.captcha_tip {
+  font-size: 13px;
+  opacity: 0.8;
+  margin-top: 5px;
+}
+
+.auth_submit {
+  width: 100%;
+  height: 52px;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  margin-top: 6px;
+  background: #ffd166;
+  color: #5b3a00;
+}
+
+.auth_submit:hover {
+  background: #ffc233;
+}
+
+.auth_msg {
+  min-height: 24px;
+  margin-top: 12px;
+  font-size: 15px;
+  color: #ffe1a8;
+}
+
+.auth_msg.bad {
+  color: #ffb3a8;
+}
+
+.login_foot {
+  text-align: center;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 14px;
+  letter-spacing: 1px;
+  grid-column: 1 / span 2;
+}
+
+@media (max-width: 960px) {
+  .login_wrap {
+    grid-template-columns: 1fr;
+  }
+
+  .welcome_card {
+    grid-row: auto;
+  }
+
+  .welcome_title {
+    font-size: 46px;
+  }
+
+  .login_foot {
+    grid-column: auto;
+  }
+}

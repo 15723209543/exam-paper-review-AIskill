@@ -1,0 +1,4 @@
+interface:
+  display_name: "通用试卷批阅与知识点精讲"
+  short_description: "严格逐题评分、八项精讲、原思路订正与规范卷面答案"
+  default_prompt: "使用 $exam-paper-review 批阅我的试卷。先核对试题、原答、PPT、评分细则及参考答案，再严格逐题评分，每道题不论对错均完整输出八项，优先沿我的原思路订正，最后汇总失分及复习建议。"

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>知衡阅卷 · 首页</title>
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/home.css">
+</head>
+<body class="home_body">
+  <div class="home_page">
+
+    <!-- 1 区：标题 -->
+    <header class="top_bar">
+      <div class="top_side">
+        <span>多学科试卷智能批阅与知识诊断</span>
+      </div>
+      <h1 class="top_title art_text">知衡阅卷</h1>
+      <div class="top_side right">
+        <div class="user_chip" id="user_chip"></div>
+        <button class="top_btn" id="btn_logout">退出登录</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+
+      <!-- 2 区：模块滚动列表 -->
+      <aside class="panel rail_panel" id="rail_panel">
+        <div class="panel_head">
+          <div class="panel_title">
+            <span class="num">2</span>
+            <span class="text">功能模块</span>
+          </div>
+          <button class="fold_btn" id="fold_rail">收起</button>
+        </div>
+        <div class="panel_body">
+          <div class="module_list" id="module_list"></div>
+        </div>
+      </aside>
+
+      <!-- 3 区：操作区 -->
+      <section class="panel ops_panel" id="ops_panel">
+        <div class="panel_head">
+          <div class="panel_title">
+            <span class="num">3</span>
+            <span class="text" id="ops_title_text">操作</span>
+          </div>
+          <button class="fold_btn" id="fold_ops">收起</button>
+        </div>
+        <div class="panel_body ops_body" id="ops_body"></div>
+      </section>
+
+      <!-- 4、5 区（合并）：演示区 -->
+      <section class="panel demo_panel">
+        <div class="panel_head">
+          <div class="panel_title">
+            <span class="num">4·5</span>
+            <span class="text" id="demo_title_text">演示区</span>
+          </div>
+          <span class="demo_head_meta">一步一步操作，结果在这里显示</span>
+        </div>
+        <div class="demo_body" id="demo_body"></div>
+      </section>
+
+    </main>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/home.js"></script>
+</body>
+</html>

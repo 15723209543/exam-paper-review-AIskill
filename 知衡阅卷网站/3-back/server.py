@@ -1,0 +1,355 @@
+"""知衡阅卷网站后端。
+
+只用 Python 标准库，启动后同时负责网页和接口。
+"""
+
+import json
+import os
+import secrets
+import sys
+import threading
+import time
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, quote, urlparse
+
+import captcha_store
+import demo_store
+import user_store
+
+
+if os.environ.get("ZH_APP_ROOT"):
+    APP_ROOT = Path(os.environ["ZH_APP_ROOT"])
+else:
+    APP_ROOT = Path(__file__).resolve().parent.parent
+
+FRONT_DIR = APP_ROOT / "2-front"
+SESSION_LIFE = 8 * 3600
+DEFAULT_PORT = 8765
+
+sessions = {}
+session_lock = threading.Lock()
+
+CONTENT_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".js": "application/javascript; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".svg": "image/svg+xml",
+    ".ico": "image/x-icon",
+}
+
+
+def make_session(username):
+    token = secrets.token_hex(24)
+    with session_lock:
+        sessions[token] = {"username": username, "expire": time.time() + SESSION_LIFE}
+    return token
+
+
+def read_session(token):
+    if not token:
+        return None
+    with session_lock:
+        item = sessions.get(token)
+        if item is None:
+            return None
+        if item["expire"] < time.time():
+            sessions.pop(token, None)
+            return None
+        item["expire"] = time.time() + SESSION_LIFE
+        return item["username"]
+
+
+def drop_session(token):
+    with session_lock:
+        sessions.pop(token, None)
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "ZhiHengReview/1.0"
+
+    def log_message(self, fmt, *args):
+        if os.environ.get("ZH_QUIET"):
+            return
+        sys.stdout.write("[%s] %s\n" % (time.strftime("%H:%M:%S"), fmt % args))
+
+    # ---------- 基础工具 ----------
+
+    def send_json(self, obj, code=200):
+        data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def send_ok(self, **extra):
+        obj = {"ok": True}
+        obj.update(extra)
+        self.send_json(obj)
+
+    def send_fail(self, message, code=200):
+        self.send_json({"ok": False, "message": message}, code)
+
+    def read_json(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        if length == 0 or length > 5 * 1024 * 1024:
+            return {}
+        raw = self.rfile.read(length)
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except ValueError:
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def cookie_token(self):
+        cookie = self.headers.get("Cookie") or ""
+        for part in cookie.split(";"):
+            name, _, value = part.strip().partition("=")
+            if name == "zh_token":
+                return value
+        return ""
+
+    def current_user(self):
+        name = read_session(self.cookie_token())
+        if name is None:
+            return None
+        info = user_store.public_user(name)
+        return info
+
+    def set_login_cookie(self, token):
+        self.send_header(
+            "Set-Cookie",
+            "zh_token=%s; Path=/; HttpOnly; Max-Age=%d; SameSite=Lax" % (token, SESSION_LIFE),
+        )
+
+    # ---------- 页面文件 ----------
+
+    def serve_static(self, rel_path):
+        target = (FRONT_DIR / rel_path).resolve()
+        if not str(target).startswith(str(FRONT_DIR.resolve())):
+            self.send_fail("非法路径", 403)
+            return
+        if not target.is_file():
+            self.send_fail("页面不存在", 404)
+            return
+        ctype = CONTENT_TYPES.get(target.suffix.lower(), "application/octet-stream")
+        data = target.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        self.wfile.write(data)
+
+    # ---------- GET ----------
+
+    def do_GET(self):
+        parsed = urlparse(self.path)
+        path = parsed.path
+        query = parse_qs(parsed.query)
+
+        if path == "/":
+            self.send_response(302)
+            self.send_header("Location", "/login.html")
+            self.end_headers()
+            return
+        if path == "/api/captcha":
+            cid, svg = captcha_store.new_captcha()
+            self.send_json({"ok": True, "id": cid, "svg": svg})
+            return
+        if path == "/api/me":
+            user = self.current_user()
+            if user is None:
+                self.send_json({"ok": False, "message": "还没有登录"}, 401)
+            else:
+                self.send_ok(user=user)
+            return
+        if path == "/api/modules":
+            demo = demo_store.load_demo()
+            self.send_ok(demo=demo)
+            return
+        if path == "/api/report":
+            key = (query.get("key") or [""])[0]
+            text = demo_store.report_text(key)
+            if text is None:
+                self.send_fail("没有找到这份报告", 404)
+                return
+            data = text.encode("utf-8")
+            name = "知衡阅卷报告_%s.md" % key
+            self.send_response(200)
+            self.send_header("Content-Type", "text/markdown; charset=utf-8")
+            self.send_header(
+                "Content-Disposition",
+                "attachment; filename*=UTF-8''" + quote(name),
+            )
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if path == "/api/admin/users":
+            user = self.current_user()
+            if user is None:
+                self.send_json({"ok": False, "message": "还没有登录"}, 401)
+                return
+            if user.get("role") != "admin":
+                self.send_json({"ok": False, "message": "只有管理员可以查看用户列表"}, 403)
+                return
+            self.send_ok(users=user_store.list_users())
+            return
+
+        if path.startswith("/api/"):
+            self.send_fail("接口不存在", 404)
+            return
+        rel = path.lstrip("/")
+        self.serve_static(rel)
+
+    # ---------- POST ----------
+
+    def do_POST(self):
+        path = urlparse(self.path).path
+        body = self.read_json()
+
+        if path == "/api/register":
+            self.handle_register(body)
+        elif path == "/api/login":
+            self.handle_login(body)
+        elif path == "/api/logout":
+            drop_session(self.cookie_token())
+            self.send_response(200)
+            self.send_header("Set-Cookie", "zh_token=; Path=/; Max-Age=0")
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            payload = b'{"ok": true}'
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+        elif path == "/api/password":
+            self.handle_password(body)
+        elif path == "/api/admin/users/update":
+            self.handle_admin_update(body)
+        elif path == "/api/admin/users/delete":
+            self.handle_admin_delete(body)
+        elif path == "/api/admin/demo/import":
+            self.handle_demo_import(body)
+        else:
+            self.send_fail("接口不存在", 404)
+
+    def handle_register(self, body):
+        if not captcha_store.check_captcha(body.get("captcha_id"), body.get("captcha_code")):
+            self.send_fail("验证码不对，请重新输入")
+            return
+        error = user_store.register(body.get("username", ""), body.get("password", ""))
+        if error:
+            self.send_fail(error)
+            return
+        self.send_ok(message="注册成功，请登录")
+
+    def handle_login(self, body):
+        if not captcha_store.check_captcha(body.get("captcha_id"), body.get("captcha_code")):
+            self.send_fail("验证码不对，请重新输入")
+            return
+        username = (body.get("username") or "").strip()
+        password = body.get("password") or ""
+        if not user_store.check_password(username, password):
+            self.send_fail("用户名或密码不正确")
+            return
+        token = make_session(username)
+        info = user_store.public_user(username) or {"username": username, "role": "user"}
+        self.send_response(200)
+        self.set_login_cookie(token)
+        data = json.dumps({"ok": True, "user": info}, ensure_ascii=False).encode("utf-8")
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def handle_password(self, body):
+        user = self.current_user()
+        if user is None:
+            self.send_json({"ok": False, "message": "还没有登录"}, 401)
+            return
+        if not captcha_store.check_captcha(body.get("captcha_id"), body.get("captcha_code")):
+            self.send_fail("验证码不对，请重新输入")
+            return
+        error = user_store.change_password(
+            user["username"], body.get("old_password", ""), body.get("new_password", ""))
+        if error:
+            self.send_fail(error)
+            return
+        self.send_ok(message="密码已修改")
+
+    def handle_admin_update(self, body):
+        user = self.current_user()
+        if user is None or user.get("role") != "admin":
+            self.send_json({"ok": False, "message": "只有管理员可以修改用户"}, 403)
+            return
+        error = user_store.admin_update_user(
+            body.get("username", ""),
+            (body.get("new_username") or "").strip() or None,
+            body.get("new_password") or None,
+        )
+        if error:
+            self.send_fail(error)
+            return
+        self.send_ok(message="用户信息已更新")
+
+    def handle_admin_delete(self, body):
+        user = self.current_user()
+        if user is None or user.get("role") != "admin":
+            self.send_json({"ok": False, "message": "只有管理员可以删除用户"}, 403)
+            return
+        error = user_store.admin_delete_user(body.get("username", ""))
+        if error:
+            self.send_fail(error)
+            return
+        self.send_ok(message="用户已删除")
+
+    def handle_demo_import(self, body):
+        user = self.current_user()
+        if user is None or user.get("role") != "admin":
+            self.send_json({"ok": False, "message": "只有管理员可以导入演示数据"}, 403)
+            return
+        error = demo_store.save_demo(body.get("data"))
+        if error:
+            self.send_fail(error)
+            return
+        self.send_ok(message="演示数据已导入")
+
+
+def pick_port(start):
+    import socket
+    for port in range(start, start + 30):
+        with socket.socket() as probe:
+            try:
+                probe.bind(("127.0.0.1", port))
+            except OSError:
+                continue
+            return port
+    return start
+
+
+def run(port=None, open_browser=True):
+    user_store.ensure_admin()
+    if port is None:
+        port = int(os.environ.get("ZH_PORT") or DEFAULT_PORT)
+    port = pick_port(port)
+    httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    url = "http://127.0.0.1:%d/login.html" % port
+    print("知衡阅卷 已启动: " + url)
+    print("按 Ctrl+C 可以关闭服务。")
+    if open_browser and not os.environ.get("ZH_NO_BROWSER"):
+        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("服务已关闭")
+    finally:
+        httpd.server_close()
+
+
+if __name__ == "__main__":
+    run()
