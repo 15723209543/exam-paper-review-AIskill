@@ -111,7 +111,6 @@ def user_info(username):
     return None
 
 
-# 比对密码：重新算一遍哈希看对不对得上
 def check_password(username, password):
     with _lock:
         user = _find(_read_users(), username)

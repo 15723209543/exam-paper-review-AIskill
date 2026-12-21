@@ -386,6 +386,7 @@ def pick_port(start):
 
 def run(port=None, open_browser=True):
     user_store.ensure_admin()
+    upload_store.ensure_default_files()
     if port is None:
         port = int(os.environ.get("ZH_PORT") or DEFAULT_PORT)
     port = pick_port(port)

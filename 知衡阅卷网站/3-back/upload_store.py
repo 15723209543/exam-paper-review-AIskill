@@ -1,5 +1,7 @@
 import base64
 import binascii
+import os
+import shutil
 import time
 from pathlib import Path
 
@@ -62,3 +64,18 @@ def delete_upload(name):
         return "没有这个文件"
     target.unlink()
     return None
+
+
+def ensure_default_files():
+    # data/uploads 是空的时候，把 5-data/default_uploads 里带的那几份资料放进去，方便上手测试
+    target = upload_dir()
+    if any(target.iterdir()):
+        return
+    root = os.environ.get("ZH_APP_ROOT")
+    base = Path(root) if root else Path(__file__).resolve().parent.parent
+    source = base / "5-data" / "default_uploads"
+    if not source.is_dir():
+        return
+    for item in source.iterdir():
+        if item.is_file():
+            shutil.copy2(item, target / item.name)
