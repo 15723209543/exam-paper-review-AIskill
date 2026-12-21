@@ -839,8 +839,12 @@ async function fill_sample_list(holder) {
   holder.appendChild(make_el("div", "demo_tip", "5-data 里带着的内置样例，选一份导入（不会自动加载）："));
   res.samples.forEach(function (item) {
     const line = make_el("div", "file_row");
+    const in_use = demo_data && demo_data.meta && demo_data.meta.student === item.student;
     line.appendChild(make_el("span", "", item.student || item.file));
-    const btn = make_el("button", "small", "导入这份");
+    if (in_use) {
+      line.appendChild(make_el("span", "demo_tip", "（当前已导入）"));
+    }
+    const btn = make_el("button", "small", in_use ? "重新导入" : "导入这份");
     btn.addEventListener("click", async function () {
       const r = await api_post("/api/admin/sample/import", { file: item.file });
       toast(r.message, !r.ok);
