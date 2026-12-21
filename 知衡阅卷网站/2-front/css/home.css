@@ -584,6 +584,47 @@
   font-size: 14px;
 }
 
+.upload_box {
+  background: #fff;
+  border: 2px dashed #9fc0f2;
+  border-radius: 16px;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+}
+
+.upload_title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--blue_deep);
+  margin-bottom: 6px;
+}
+
+.upload_tip {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink_light);
+  margin-bottom: 10px;
+}
+
+.upload_row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.upload_row input[type="file"] {
+  padding: 8px;
+  height: auto;
+  font-size: 14px;
+  max-width: 420px;
+}
+
+.upload_list .step_table {
+  margin-top: 6px;
+}
+
 @media (max-width: 1180px) {
   .ops_panel {
     width: 270px;

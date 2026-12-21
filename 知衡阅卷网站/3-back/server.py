@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 
 import demo_store
+import upload_store
 import user_store
 import yanzhengma
 
@@ -170,6 +171,13 @@ class Handler(BaseHTTPRequestHandler):
             demo = demo_store.load_demo()
             self.send_ok(demo=demo)
             return
+        if path == "/api/uploads":
+            user = self.current_user()
+            if user is None:
+                self.send_json({"ok": False, "message": "还没有登录"}, 401)
+                return
+            self.send_ok(files=upload_store.list_uploads())
+            return
         if path == "/api/report":
             key = (query.get("key") or [""])[0]
             text = demo_store.get_report(key)
@@ -232,6 +240,12 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_admin_delete(body)
         elif path == "/api/admin/demo/import":
             self.handle_demo_import(body)
+        elif path == "/api/admin/sample/import":
+            self.handle_sample_import(body)
+        elif path == "/api/upload":
+            self.handle_upload(body)
+        elif path == "/api/uploads/delete":
+            self.handle_upload_delete(body)
         else:
             self.send_fail("接口不存在", 404)
 
@@ -311,13 +325,51 @@ class Handler(BaseHTTPRequestHandler):
     def handle_demo_import(self, body):
         user = self.current_user()
         if user is None or user.get("role") != "admin":
-            self.send_json({"ok": False, "message": "只有管理员可以导入演示数据"}, 403)
+            self.send_json({"ok": False, "message": "只有管理员可以导入样例数据"}, 403)
             return
         error = demo_store.save_demo(body.get("data"))
         if error:
             self.send_fail(error)
             return
-        self.send_ok(message="演示数据已导入")
+        self.send_ok(message="样例数据已导入")
+
+    def handle_sample_import(self, body):
+        # 5-data 里那份自带的样例，管理员点一下导入
+        user = self.current_user()
+        if user is None or user.get("role") != "admin":
+            self.send_json({"ok": False, "message": "只有管理员可以导入样例数据"}, 403)
+            return
+        sample = demo_store.load_sample()
+        if sample is None:
+            self.send_fail("5-data 里没有找到 sample_data.json")
+            return
+        error = demo_store.save_demo(sample)
+        if error:
+            self.send_fail(error)
+            return
+        self.send_ok(message="样例数据已导入")
+
+    def handle_upload(self, body):
+        user = self.current_user()
+        if user is None:
+            self.send_json({"ok": False, "message": "还没有登录"}, 401)
+            return
+        error = upload_store.save_upload(body.get("name", ""), body.get("data", ""))
+        if error:
+            self.send_fail(error)
+            return
+        self.send_ok(message="文件已上传", files=upload_store.list_uploads())
+
+    def handle_upload_delete(self, body):
+        user = self.current_user()
+        if user is None or user.get("role") != "admin":
+            self.send_json({"ok": False, "message": "只有管理员可以删除文件"}, 403)
+            return
+        error = upload_store.delete_upload(body.get("name", ""))
+        if error:
+            self.send_fail(error)
+            return
+        self.send_ok(message="文件已删除", files=upload_store.list_uploads())
 
 
 def pick_port(start):

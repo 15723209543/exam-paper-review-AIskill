@@ -1,15 +1,106 @@
-// 主页的交互都在这里：点模块、点操作、右边放演示
+// 主页的交互都在这里：点模块、点操作、右边放结果
 let current_user = null;
 let demo_data = null;
 let current_module_key = "";
 let demo_run_id = 0;
 let editing_user = "";
 
+const MODULES = [
+  {
+    key: "material",
+    name: "材料清点",
+    icon: "📋",
+    summary: "上传试卷、答卷、课件与参考答案，核对资料是否齐全，确认评分依据。",
+    ops: [
+      { key: "upload", label: "上传资料", hint: "支持图片、PDF、Office 文档，单个不超过 8MB" },
+      { key: "checklist", label: "核对资料清单", hint: "逐项确认课件、参考答案、评分细则" },
+      { key: "precheck", label: "预检题号与页序", hint: "找出缺页、反光、模糊的位置" }
+    ]
+  },
+  {
+    key: "recognize",
+    name: "题目识别",
+    icon: "🔍",
+    summary: "把试卷图片还原成结构化题目：题号、题型、分值、题干和公式。",
+    ops: [
+      { key: "read", label: "题面文字识别", hint: "把试卷图片转成文字和公式" },
+      { key: "split", label: "题块切分", hint: "按题号、题型整理成题块" },
+      { key: "structure", label: "题干结构化", hint: "生成题干、选项、分值的结构数据" }
+    ]
+  },
+  {
+    key: "solve",
+    name: "独立求解",
+    icon: "🧮",
+    summary: "先不看答案把题做一遍，再拿课件和参考答案交叉核对，有出入就标出来。",
+    ops: [
+      { key: "solve", label: "逐题独立求解", hint: "先算出自己的结论" },
+      { key: "compare", label: "对照课件与参考答案", hint: "三方结论交叉核对" },
+      { key: "conflict", label: "记录冲突项", hint: "资料不一致时留痕" }
+    ]
+  },
+  {
+    key: "score",
+    name: "逐题批阅",
+    icon: "✍️",
+    summary: "按得分点逐题给分：客观题对错分明，主观题按步骤给过程分。",
+    ops: [
+      { key: "objective", label: "客观题判分", hint: "选择、填空逐题核对" },
+      { key: "subjective", label: "主观题过程评分", hint: "按得分点给细节过程分" },
+      { key: "total", label: "核算总分", hint: "分题型小计，再汇总整卷" }
+    ]
+  },
+  {
+    key: "diagnose",
+    name: "失分诊断",
+    icon: "🩺",
+    summary: "定位每一分的去向：错在哪一步、属于哪类问题、哪个知识模块最薄弱。",
+    ops: [
+      { key: "locate", label: "错误定位", hint: "找到原答里的第一处错误" },
+      { key: "classify", label: "成因归类", hint: "概念、记忆、推理还是书写" },
+      { key: "level", label: "掌握度评估", hint: "按知识模块计算得分率" }
+    ]
+  },
+  {
+    key: "knowledge",
+    name: "知识精讲",
+    icon: "📖",
+    summary: "从一道题讲到一个大知识点：定义、常用结论、解题方法和易错点。",
+    ops: [
+      { key: "locate", label: "定位大知识点", hint: "先看这道题考的是哪一章" },
+      { key: "expand", label: "展开知识体系", hint: "把同一大知识点下的内容讲全" },
+      { key: "review", label: "生成复习清单", hint: "给出这次要背、要练的内容" }
+    ]
+  },
+  {
+    key: "correct",
+    name: "原思路订正",
+    icon: "🔧",
+    summary: "不急着换解法：先看原来的思路能不能修，再和标准解法比一比谁更适合考场。",
+    ops: [
+      { key: "judge", label: "判断原思路", hint: "可修复、正确还是根本错误" },
+      { key: "fix", label: "沿原路订正", hint: "从第一处实质错误接着往下写" },
+      { key: "compare", label: "标准解法对比", hint: "说明哪种写法更适合考试" }
+    ]
+  },
+  {
+    key: "report",
+    name: "整卷报告",
+    icon: "📄",
+    summary: "把成绩、失分原因、知识模块和复习建议汇总成一份可以下载的报告。",
+    ops: [
+      { key: "summary", label: "汇总成绩", hint: "分题型与整卷合计" },
+      { key: "advice", label: "生成复习建议", hint: "按优先级排好下一步" },
+      { key: "export", label: "导出报告", hint: "下载 Markdown 文件" }
+    ]
+  }
+];
+
 const ACCOUNT_MODULE = {
   key: "account",
   name: "用户信息管理",
   icon: "👤",
-  summary: "查看自己的账号信息、修改密码；管理员还可以管理所有用户、导入演示数据。"
+  summary: "查看自己的账号信息、修改密码；管理员还可以管理所有用户、导入样例数据。"
 };
 
 function account_ops() {
@@ -19,19 +110,20 @@ function account_ops() {
   ];
   if (current_user.role === "admin") {
     ops.push({ key: "users", label: "用户管理", hint: "查看所有人的信息，删除或修改账号和密码" });
-    ops.push({ key: "import_demo", label: "导入演示数据", hint: "上传 JSON 演示数据文件，只有管理员可以导入" });
+    ops.push({ key: "import_demo", label: "导入样例数据", hint: "手导一份 JSON 数据，导入后左侧各模块才有结果可看" });
   }
   return ops;
+}
+
+function all_modules() {
+  return MODULES.concat([ACCOUNT_MODULE]);
 }
 
 function find_module(key) {
   if (key === "account") {
     return ACCOUNT_MODULE;
   }
-  if (!demo_data) {
-    return null;
-  }
-  return demo_data.modules.find(function (item) {
+  return MODULES.find(function (item) {
     return item.key === key;
   }) || null;
 }
@@ -53,16 +145,13 @@ function render_user_chip() {
   }
 }
 
-// 左边那一列：先放 8 个模块，最后补一个用户信息管理
+// 左边那一列：8 个模块按固定顺序排，最后补一个用户信息管理
 function render_modules() {
   const list = document.getElementById("module_list");
   list.innerHTML = "";
-  const modules = demo_data ? demo_data.modules : [];
-  // 模块按演示数据里的顺序排，最后一个位置留给账号那项
-  modules.forEach(function (mod) {
+  all_modules().forEach(function (mod) {
     list.appendChild(build_module_item(mod));
   });
-  list.appendChild(build_module_item(ACCOUNT_MODULE));
   if (current_module_key) {
     highlight_module(current_module_key);
   }
@@ -88,7 +177,7 @@ function highlight_module(key) {
   });
 }
 
-// 切模块：左边高亮跟着换，中间操作和右边演示区一起重画
+// 切模块：左边高亮跟着换，中间操作和右边结果区一起重画
 function select_module(key) {
   current_module_key = key;
   demo_run_id++;
@@ -98,8 +187,8 @@ function select_module(key) {
   if (!mod) {
     return;
   }
-  document.getElementById("demo_title_text").textContent = mod.name + " · 演示区";
-  // account 是本地画的界面，其他模块才走演示流程
+  document.getElementById("demo_title_text").textContent = mod.name + " · 结果区";
+  // account 是本地画的界面，其他模块才走结果流程
   if (key === "account") {
     render_account_home();
   } else {
@@ -171,7 +260,7 @@ function render_module_home(mod) {
   const empty = make_el("div", "demo_empty");
   empty.appendChild(make_el("div", "big_icon", mod.icon || "📘"));
   empty.appendChild(make_el("div", "", mod.summary || ""));
-  empty.appendChild(make_el("div", "", "👉 在左边选一个操作，这里会一步一步演示出结果。"));
+  empty.appendChild(make_el("div", "", "👉 在中间选一个操作，这里会显示它的结果。"));
   body.appendChild(empty);
 }
 
@@ -182,6 +271,7 @@ function build_table(table) {
     head_row.appendChild(make_el("th", "", cell));
   });
   node.appendChild(head_row);
+  // 第一行当表头，剩下的一行行填
   (table.rows || []).forEach(function (row) {
     const tr = document.createElement("tr");
     row.forEach(function (cell) {
@@ -192,7 +282,6 @@ function build_table(table) {
   return node;
 }
 
-// 每一步的卡片：小标题、正文、要点、表格，有哪样画哪样
 function build_step_card(step) {
   const card = make_el("div", "step_card");
   card.appendChild(make_el("div", "step_title", step.title || ""));
@@ -213,7 +302,29 @@ function build_step_card(step) {
   return card;
 }
 
-// 点一个操作就开始放：一步一步把结果刷出来，最后给结论和下载按钮
+function demo_op_result(mod_key, op_key) {
+  if (!demo_data || !demo_data.modules) {
+    return null;
+  }
+  const found = demo_data.modules.find(function (item) {
+    return item.key === mod_key;
+  });
+  if (!found || !found.ops) {
+    return null;
+  }
+  return found.ops[op_key] || null;
+}
+
+function demo_module_info(mod_key) {
+  if (!demo_data || !demo_data.modules) {
+    return null;
+  }
+  return demo_data.modules.find(function (item) {
+    return item.key === mod_key;
+  }) || null;
+}
+
+// 点一个操作就开始放：这一个操作自己的步骤，最后给结论
 async function run_demo(mod, op_key) {
   const run_id = ++demo_run_id;
   const body = document.getElementById("demo_body");
@@ -223,17 +334,32 @@ async function run_demo(mod, op_key) {
   body.innerHTML = "";
   body.appendChild(render_paper_meta());
   const actions = make_el("div", "demo_actions");
-  actions.appendChild(make_el("button", "small", "▶ 正在演示：" + (op ? op.label : "")));
+  actions.appendChild(make_el("button", "small", "▶ 正在执行：" + (op ? op.label : "")));
   actions.appendChild(make_el("span", "demo_tip", "每一步都会显示中间结果"));
-  const restart = make_el("button", "small ghost", "重新演示");
+  const restart = make_el("button", "small ghost", "重新运行");
   restart.addEventListener("click", function () {
     run_demo(mod, op_key);
   });
   actions.appendChild(restart);
   body.appendChild(actions);
 
+  // 上传是唯一要真文件的地方，不管有没有样例都放出来
+  if (mod.key === "material" && op_key === "upload") {
+    body.appendChild(build_upload_box());
+  }
+
+  const result = demo_op_result(mod.key, op_key);
+  if (!result) {
+    const empty = make_el("div", "demo_empty");
+    empty.appendChild(make_el("div", "big_icon", "🗂️"));
+    empty.appendChild(make_el("div", "", "这个操作还没有结果数据。"));
+    empty.appendChild(make_el("div", "", "管理员可以在「用户信息管理 → 导入样例数据」里手动导入。"));
+    body.appendChild(empty);
+    return;
+  }
+
   // 每步隔半秒，太快了看不清；中途点了别的就靠 run_id 自我了断
-  const steps = mod.steps || [];
+  const steps = result.steps || [];
   for (let i = 0; i < steps.length; i++) {
     await sleep(520);
     if (run_id !== demo_run_id) {
@@ -248,17 +374,138 @@ async function run_demo(mod, op_key) {
     return;
   }
   const conclusion = make_el("div", "conclusion_card");
-  conclusion.appendChild(make_el("div", "label", "演示结论"));
-  conclusion.appendChild(make_el("div", "text", mod.conclusion || ""));
-  const down_row = make_el("div", "download_row");
-  const link = make_el("a", "download_btn", "⬇ 下载报告（Markdown）");
-  link.href = "/api/report?key=" + encodeURIComponent(mod.key);
-  link.setAttribute("download", "");
-  down_row.appendChild(link);
-  conclusion.appendChild(down_row);
+  conclusion.appendChild(make_el("div", "label", "结论"));
+  conclusion.appendChild(make_el("div", "text", result.conclusion || ""));
+  const info = demo_module_info(mod.key);
+  if (info && info.report) {
+    const down_row = make_el("div", "download_row");
+    const link = make_el("a", "download_btn", "⬇ 下载报告（Markdown）");
+    link.href = "/api/report?key=" + encodeURIComponent(mod.key);
+    link.setAttribute("download", "");
+    down_row.appendChild(link);
+    conclusion.appendChild(down_row);
+  }
   body.appendChild(conclusion);
   body.scrollTop = body.scrollHeight;
 }
+
+/* ---------- 上传资料 ---------- */
+
+function format_size(size) {
+  if (size >= 1024 * 1024) {
+    return (size / 1024 / 1024).toFixed(1) + " MB";
+  }
+  return Math.max(1, Math.round(size / 1024)) + " KB";
+}
+
+async function refresh_upload_list(holder) {
+  const res = await api_get("/api/uploads");
+  holder.innerHTML = "";
+  if (!res.ok) {
+    holder.appendChild(make_el("div", "demo_tip", res.message || "没有读到文件列表"));
+    return;
+  }
+  if (!res.files || !res.files.length) {
+    holder.appendChild(make_el("div", "demo_tip", "还没有上传过文件"));
+    return;
+  }
+  const table = make_el("table", "step_table");
+  const head = document.createElement("tr");
+  ["文件名", "大小", "上传时间"].forEach(function (text) {
+    head.appendChild(make_el("th", "", text));
+  });
+  if (current_user.role === "admin") {
+    head.appendChild(make_el("th", "", "操作"));
+  }
+  table.appendChild(head);
+  // 一行一个文件，管理员多一列删除按钮
+  res.files.forEach(function (file) {
+    const tr = document.createElement("tr");
+    tr.appendChild(make_el("td", "", file.name));
+    tr.appendChild(make_el("td", "", format_size(file.size)));
+    tr.appendChild(make_el("td", "", file.time));
+    if (current_user.role === "admin") {
+      const cell = make_el("td", "ops_cell");
+      const del_btn = make_el("button", "small danger", "删除");
+      del_btn.addEventListener("click", async function () {
+        if (!confirm("确定删除 " + file.name + " 吗？")) {
+          return;
+        }
+        const del_res = await api_post("/api/uploads/delete", { name: file.name });
+        toast(del_res.message, !del_res.ok);
+        refresh_upload_list(holder);
+      });
+      cell.appendChild(del_btn);
+      tr.appendChild(cell);
+    }
+    table.appendChild(tr);
+  });
+  holder.appendChild(table);
+}
+
+function read_file_base64(file) {
+  return new Promise(function (resolve, reject) {
+    const reader = new FileReader();
+    reader.onload = function () {
+      const text = String(reader.result || "");
+      resolve(text.split(",")[1] || "");
+    };
+    reader.onerror = function () {
+      reject(reader.error);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function build_upload_box() {
+  const box = make_el("div", "upload_box");
+  box.appendChild(make_el("div", "upload_title", "上传新资料"));
+  box.appendChild(make_el("div", "upload_tip",
+    "支持 jpg / jpeg / png / pdf / docx / pptx / txt / md / zip，单个文件不超过 8MB，传到桌面 data 文件夹里的 uploads。"));
+  const row = make_el("div", "upload_row");
+  const file_input = document.createElement("input");
+  file_input.type = "file";
+  file_input.multiple = true;
+  file_input.accept = ".jpg,.jpeg,.png,.pdf,.docx,.pptx,.txt,.md,.zip";
+  row.appendChild(file_input);
+  const btn = make_el("button", "", "上传");
+  row.appendChild(btn);
+  box.appendChild(row);
+  const list = make_el("div", "upload_list");
+  box.appendChild(list);
+  refresh_upload_list(list);
+
+  btn.addEventListener("click", async function () {
+    const files = Array.from(file_input.files || []);
+    if (!files.length) {
+      toast("先选一个文件", true);
+      return;
+    }
+    let ok_count = 0;
+    for (const file of files) {
+      // 前端先拦一下大小，免得白跑一趟
+      if (file.size > 8 * 1024 * 1024) {
+        toast(file.name + " 超过 8MB 了", true);
+        continue;
+      }
+      const data = await read_file_base64(file);
+      const res = await api_post("/api/upload", { name: file.name, data: data });
+      if (res.ok) {
+        ok_count++;
+      } else {
+        toast(file.name + "：" + res.message, true);
+      }
+    }
+    if (ok_count > 0) {
+      toast("已上传 " + ok_count + " 个文件");
+    }
+    file_input.value = "";
+    refresh_upload_list(list);
+  });
+  return box;
+}
+
+/* ---------- 用户信息管理 ---------- */
 
 function render_account_home() {
   const body = document.getElementById("demo_body");
@@ -266,7 +513,7 @@ function render_account_home() {
   const empty = make_el("div", "demo_empty");
   empty.appendChild(make_el("div", "big_icon", "👤"));
   empty.appendChild(make_el("div", "", ACCOUNT_MODULE.summary));
-  empty.appendChild(make_el("div", "", "👉 在左边选一个操作。"));
+  empty.appendChild(make_el("div", "", "👉 在中间选一个操作。"));
   body.appendChild(empty);
 }
 
@@ -294,7 +541,6 @@ async function attach_captcha(slot) {
   slot.innerHTML = res.svg;
 }
 
-// 改密码的表单，管理员进来只看到一句提示
 function build_password_form(body) {
   const box = make_el("div", "account_box");
   if (current_user.role === "admin") {
@@ -496,22 +742,42 @@ function build_edit_row(tr, user, holder) {
   tr.appendChild(cell);
 }
 
-// 管理员导入演示数据：读文件、发给后端、再把左边的模块刷一遍
+// 管理员导入样例数据：内置的一份，或者自己挑一个 JSON
 function build_import_demo(body) {
   const box = make_el("div", "account_box");
   box.appendChild(make_el("div", "note_text",
-    "演示数据文件是一个 JSON，包含 meta 和 modules 两个字段。导入后会覆盖当前演示数据，只有管理员可以操作。"));
+    "样例数据不会自动加载，要在这里手导。导入后会覆盖当前的样例数据，只有管理员可以操作。"));
+  const status = make_el("div", "demo_tip",
+    "当前：" + (demo_data && demo_data.meta ? demo_data.meta.title || demo_data.meta.paper : "还没有导入"));
+  box.appendChild(status);
+
+  const sample_row = make_el("div", "file_row");
+  const sample_btn = make_el("button", "", "导入内置样例");
+  sample_row.appendChild(sample_btn);
+  sample_row.appendChild(make_el("span", "demo_tip", "5-data 里的 sample_data.json，一份离散数学期中卷"));
+  box.appendChild(sample_row);
+
   const row = make_el("div", "file_row");
   const file_input = document.createElement("input");
   file_input.type = "file";
   file_input.accept = ".json,application/json";
   row.appendChild(file_input);
-  const btn = make_el("button", "", "导入演示数据");
+  const btn = make_el("button", "ghost", "导入选中的 JSON");
   row.appendChild(btn);
   box.appendChild(row);
-  const msg = make_el("div", "demo_tip", "当前演示数据：" +
-    (demo_data && demo_data.meta ? demo_data.meta.title : "未导入"));
+  const msg = make_el("div", "demo_tip", "");
   box.appendChild(msg);
+
+  sample_btn.addEventListener("click", async function () {
+    const res = await api_post("/api/admin/sample/import", {});
+    toast(res.message, !res.ok);
+    if (res.ok) {
+      msg.textContent = "内置样例已导入，左侧模块现在有结果可看。";
+      await reload_demo();
+      select_module(ACCOUNT_MODULE.key);
+    }
+  });
+
   btn.addEventListener("click", async function () {
     const file = file_input.files[0];
     if (!file) {
@@ -520,7 +786,6 @@ function build_import_demo(body) {
     }
     let data = null;
     try {
-    // 读文件这一步也可能出错，JSON 不合法就不用往下走了
       data = JSON.parse(await file.text());
     } catch (err) {
       msg.textContent = "这个文件不是合法的 JSON";
@@ -531,14 +796,18 @@ function build_import_demo(body) {
       msg.textContent = res.message;
       return;
     }
-    toast("演示数据已导入");
+    toast("样例数据已导入");
     msg.textContent = "导入成功，左侧模块已刷新。";
-    const fresh = await api_get("/api/modules");
-    demo_data = fresh.demo || null;
-    render_modules();
+    await reload_demo();
     select_module(ACCOUNT_MODULE.key);
   });
   body.appendChild(box);
+}
+
+async function reload_demo() {
+  const fresh = await api_get("/api/modules");
+  demo_data = fresh.demo || null;
+  render_modules();
 }
 
 function bind_fold(button_id, panel_id) {
@@ -559,15 +828,10 @@ async function init_home() {
   }
   current_user = me.user;
   render_user_chip();
-  // 登录过了才拉演示数据，没拉到现在就只是个账号页
   const res = await api_get("/api/modules");
   demo_data = res.demo || null;
   render_modules();
-  if (demo_data && demo_data.modules.length) {
-    select_module(demo_data.modules[0].key);
-  } else {
-    select_module("account");
-  }
+  select_module(MODULES[0].key);
 }
 
 window.addEventListener("DOMContentLoaded", function () {

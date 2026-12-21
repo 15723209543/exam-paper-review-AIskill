@@ -41,7 +41,6 @@ function pick(id) {
   return document.getElementById(id).value.trim();
 }
 
-// 登录：验证码先过，再交给后端验密码
 async function do_login() {
   const username = pick("login_user");
   const password = document.getElementById("login_pwd").value;
