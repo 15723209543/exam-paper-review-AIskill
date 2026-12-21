@@ -18,11 +18,9 @@ def _drop_expired():
 
 
 def new_yanzhengma():
-    # 一个 id 配一张图，答案存在内存里，前端拿不到明文
     code = "".join(random.choice(LETTERS) for _ in range(4))
     cid = secrets.token_hex(8)
     with _lock:
-        # 顺手把过期的清了，省得字典越攒越大
         _drop_expired()
         _store[cid] = {"code": code, "time": time.time()}
     return cid, _draw_svg(code)

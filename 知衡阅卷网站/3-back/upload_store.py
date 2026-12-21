@@ -19,26 +19,33 @@ def upload_dir():
 
 
 def list_uploads():
+    # 文件夹里的也一起列出来，名字带相对路径，比如 2026离散数学期中/试卷.txt
+    base = upload_dir()
     result = []
-    for item in upload_dir().iterdir():
-        if not item.is_file():
-            continue
-        info = item.stat()
-        result.append({
-            "name": item.name,
-            "size": info.st_size,
-            "time": time.strftime("%Y-%m-%d %H:%M", time.localtime(info.st_mtime)),
-        })
+    for folder, dirs, files in os.walk(base):
+        for name in files:
+            item = Path(folder) / name
+            info = item.stat()
+            result.append({
+                "name": item.relative_to(base).as_posix(),
+                "size": info.st_size,
+                "time": time.strftime("%Y-%m-%d %H:%M", time.localtime(info.st_mtime)),
+            })
     result.sort(key=lambda one: one["time"], reverse=True)
     return result
 
 
+def _clean_rel(name):
+    # 统一用斜杠，去掉 .. 和盘符这类东西，保留文件夹层级
+    parts = [p for p in (name or "").replace("\\", "/").split("/") if p not in ("", ".", "..")]
+    return "/".join(part.replace(":", "").replace("*", "").replace("?", "") for part in parts)
+
+
 def save_upload(name, data_b64):
-    # 只留文件名，路径分隔符和 .. 都扔掉
-    raw_name = (name or "").replace("\\", "/").split("/")[-1].strip()
-    if not raw_name:
+    rel = _clean_rel(name)
+    if not rel:
         return "文件名不能为空"
-    ext = Path(raw_name).suffix.lower()
+    ext = Path(rel).suffix.lower()
     if ext not in ALLOW_EXT:
         return "只能上传 " + "、".join(ALLOW_EXT) + " 这几种文件"
     try:
@@ -49,25 +56,37 @@ def save_upload(name, data_b64):
         return "文件是空的"
     if len(data) > MAX_SIZE:
         return "文件太大了，单个不能超过 8MB"
-    target = upload_dir() / raw_name
+    target = upload_dir() / Path(*rel.split("/"))
+    target.parent.mkdir(parents=True, exist_ok=True)
     index = 1
     while target.exists():
-        target = upload_dir() / (Path(raw_name).stem + "_" + str(index) + ext)
+        target = target.with_name(target.stem + "_" + str(index) + ext)
         index += 1
-    target.write_bytes(data)
+    try:
+        target.write_bytes(data)
+    except OSError:
+        return "这个文件名存不了，检查一下有没有特殊字符"
     return None
 
 
 def delete_upload(name):
-    target = upload_dir() / Path(name or "").name
+    rel = _clean_rel(name)
+    if not rel:
+        return "没有这个文件"
+    target = upload_dir() / Path(*rel.split("/"))
     if not target.is_file():
         return "没有这个文件"
     target.unlink()
+    # 文件夹空了就顺手收掉
+    parent = target.parent
+    while parent != upload_dir() and parent.is_dir() and not any(parent.iterdir()):
+        parent.rmdir()
+        parent = parent.parent
     return None
 
 
 def ensure_default_files():
-    # data/uploads 是空的时候，把 5-data/default_uploads 里带的那几份资料放进去，方便上手测试
+    # data/uploads 是空的时候，把 5-data/default_uploads 里带的那份测试资料整个文件夹放进去
     target = upload_dir()
     if any(target.iterdir()):
         return
@@ -76,6 +95,4 @@ def ensure_default_files():
     source = base / "5-data" / "default_uploads"
     if not source.is_dir():
         return
-    for item in source.iterdir():
-        if item.is_file():
-            shutil.copy2(item, target / item.name)
+    shutil.copytree(source, target, dirs_exist_ok=True)

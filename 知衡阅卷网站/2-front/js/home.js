@@ -280,7 +280,6 @@ function build_table(table) {
     head_row.appendChild(make_el("th", "", cell));
   });
   node.appendChild(head_row);
-  // 第一行当表头，剩下的一行行填
   (table.rows || []).forEach(function (row) {
     const tr = document.createElement("tr");
     row.forEach(function (cell) {
@@ -471,13 +470,19 @@ function build_upload_box() {
   const box = make_el("div", "upload_box");
   box.appendChild(make_el("div", "upload_title", "上传新资料"));
   box.appendChild(make_el("div", "upload_tip",
-    "支持 jpg / jpeg / png / pdf / docx / pptx / txt / md / zip，单个文件不超过 8MB，传到桌面 data 文件夹里的 uploads。"));
+    "可以选单个文件，也可以选整个文件夹一次传完（比如一个文件夹里放试卷、答卷、答案）。支持 jpg / jpeg / png / pdf / docx / pptx / txt / md / zip，单个文件不超过 8MB，传到桌面 data 文件夹里的 uploads。"));
   const row = make_el("div", "upload_row");
   const file_input = document.createElement("input");
   file_input.type = "file";
   file_input.multiple = true;
   file_input.accept = ".jpg,.jpeg,.png,.pdf,.docx,.pptx,.txt,.md,.zip";
   row.appendChild(file_input);
+  // 选文件夹用的，webkitdirectory 是 Chrome 系浏览器的老写法，Edge 也认
+  const folder_input = document.createElement("input");
+  folder_input.type = "file";
+  folder_input.multiple = true;
+  folder_input.setAttribute("webkitdirectory", "");
+  row.appendChild(folder_input);
   const btn = make_el("button", "", "上传");
   row.appendChild(btn);
   box.appendChild(row);
@@ -486,30 +491,35 @@ function build_upload_box() {
   refresh_upload_list(list);
 
   btn.addEventListener("click", async function () {
-    const files = Array.from(file_input.files || []);
+    let files = Array.from(file_input.files || []);
     if (!files.length) {
-      toast("先选一个文件", true);
+      files = Array.from(folder_input.files || []);
+    }
+    if (!files.length) {
+      toast("先选文件或者文件夹", true);
       return;
     }
     let ok_count = 0;
     for (const file of files) {
+      const rel = file.webkitRelativePath || file.name;
       // 前端先拦一下大小，免得白跑一趟
       if (file.size > 8 * 1024 * 1024) {
-        toast(file.name + " 超过 8MB 了", true);
+        toast(rel + " 超过 8MB 了", true);
         continue;
       }
       const data = await read_file_base64(file);
-      const res = await api_post("/api/upload", { name: file.name, data: data });
+      const res = await api_post("/api/upload", { name: rel, data: data });
       if (res.ok) {
         ok_count++;
       } else {
-        toast(file.name + "：" + res.message, true);
+        toast(rel + "：" + res.message, true);
       }
     }
     if (ok_count > 0) {
       toast("已上传 " + ok_count + " 个文件");
     }
     file_input.value = "";
+    folder_input.value = "";
     refresh_upload_list(list);
   });
   return box;
