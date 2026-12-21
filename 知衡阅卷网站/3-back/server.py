@@ -1,11 +1,8 @@
-"""知衡阅卷网站后端。
-
-只用 Python 标准库，启动后同时负责网页和接口。
-"""
-
+# 知衡阅卷后台：页面分发和所有接口都在这个文件里
 import json
 import os
 import secrets
+import socket
 import sys
 import threading
 import time
@@ -14,9 +11,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 
-import captcha_store
 import demo_store
 import user_store
+import yanzhengma
 
 
 if os.environ.get("ZH_APP_ROOT"):
@@ -44,12 +41,14 @@ CONTENT_TYPES = {
 
 
 def make_session(username):
+    # 登录成功后发一串随机 token，存内存里
     token = secrets.token_hex(24)
     with session_lock:
         sessions[token] = {"username": username, "expire": time.time() + SESSION_LIFE}
     return token
 
 
+# 拿 cookie 里的 token 换用户名，续期也顺手做了
 def read_session(token):
     if not token:
         return None
@@ -58,6 +57,7 @@ def read_session(token):
         if item is None:
             return None
         if item["expire"] < time.time():
+            # 到期了就踢掉，顺手续一下另外那些还活着的
             sessions.pop(token, None)
             return None
         item["expire"] = time.time() + SESSION_LIFE
@@ -76,8 +76,6 @@ class Handler(BaseHTTPRequestHandler):
         if os.environ.get("ZH_QUIET"):
             return
         sys.stdout.write("[%s] %s\n" % (time.strftime("%H:%M:%S"), fmt % args))
-
-    # ---------- 基础工具 ----------
 
     def send_json(self, obj, code=200):
         data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
@@ -118,7 +116,7 @@ class Handler(BaseHTTPRequestHandler):
         name = read_session(self.cookie_token())
         if name is None:
             return None
-        info = user_store.public_user(name)
+        info = user_store.user_info(name)
         return info
 
     def set_login_cookie(self, token):
@@ -127,9 +125,8 @@ class Handler(BaseHTTPRequestHandler):
             "zh_token=%s; Path=/; HttpOnly; Max-Age=%d; SameSite=Lax" % (token, SESSION_LIFE),
         )
 
-    # ---------- 页面文件 ----------
-
     def serve_static(self, rel_path):
+        # 只让读 2-front 里面的文件，路径里带 .. 的一律不要
         target = (FRONT_DIR / rel_path).resolve()
         if not str(target).startswith(str(FRONT_DIR.resolve())):
             self.send_fail("非法路径", 403)
@@ -137,6 +134,7 @@ class Handler(BaseHTTPRequestHandler):
         if not target.is_file():
             self.send_fail("页面不存在", 404)
             return
+        # 文件不在就 404，不用管前端怎么提示
         ctype = CONTENT_TYPES.get(target.suffix.lower(), "application/octet-stream")
         data = target.read_bytes()
         self.send_response(200)
@@ -146,8 +144,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    # ---------- GET ----------
-
+    # 页面和接口全走 GET 的都在这里
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path
@@ -159,7 +156,7 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         if path == "/api/captcha":
-            cid, svg = captcha_store.new_captcha()
+            cid, svg = yanzhengma.new_yanzhengma()
             self.send_json({"ok": True, "id": cid, "svg": svg})
             return
         if path == "/api/me":
@@ -175,10 +172,11 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/report":
             key = (query.get("key") or [""])[0]
-            text = demo_store.report_text(key)
+            text = demo_store.get_report(key)
             if text is None:
                 self.send_fail("没有找到这份报告", 404)
                 return
+            # 让浏览器当成文件下下来，文件名用中文的
             data = text.encode("utf-8")
             name = "知衡阅卷报告_%s.md" % key
             self.send_response(200)
@@ -208,9 +206,8 @@ class Handler(BaseHTTPRequestHandler):
         rel = path.lstrip("/")
         self.serve_static(rel)
 
-    # ---------- POST ----------
-
     def do_POST(self):
+        # 写操作的接口，按路径分给下面的方法
         path = urlparse(self.path).path
         body = self.read_json()
 
@@ -239,7 +236,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_fail("接口不存在", 404)
 
     def handle_register(self, body):
-        if not captcha_store.check_captcha(body.get("captcha_id"), body.get("captcha_code")):
+        if not yanzhengma.check_yanzhengma(body.get("captcha_id"), body.get("captcha_code")):
             self.send_fail("验证码不对，请重新输入")
             return
         error = user_store.register(body.get("username", ""), body.get("password", ""))
@@ -249,7 +246,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_ok(message="注册成功，请登录")
 
     def handle_login(self, body):
-        if not captcha_store.check_captcha(body.get("captcha_id"), body.get("captcha_code")):
+        # 先看验证码再看密码，验证码一次就废
+        if not yanzhengma.check_yanzhengma(body.get("captcha_id"), body.get("captcha_code")):
             self.send_fail("验证码不对，请重新输入")
             return
         username = (body.get("username") or "").strip()
@@ -257,8 +255,9 @@ class Handler(BaseHTTPRequestHandler):
         if not user_store.check_password(username, password):
             self.send_fail("用户名或密码不正确")
             return
+        # 用户名密码过了才发 token
         token = make_session(username)
-        info = user_store.public_user(username) or {"username": username, "role": "user"}
+        info = user_store.user_info(username) or {"username": username, "role": "user"}
         self.send_response(200)
         self.set_login_cookie(token)
         data = json.dumps({"ok": True, "user": info}, ensure_ascii=False).encode("utf-8")
@@ -272,7 +271,7 @@ class Handler(BaseHTTPRequestHandler):
         if user is None:
             self.send_json({"ok": False, "message": "还没有登录"}, 401)
             return
-        if not captcha_store.check_captcha(body.get("captcha_id"), body.get("captcha_code")):
+        if not yanzhengma.check_yanzhengma(body.get("captcha_id"), body.get("captcha_code")):
             self.send_fail("验证码不对，请重新输入")
             return
         error = user_store.change_password(
@@ -283,6 +282,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_ok(message="密码已修改")
 
     def handle_admin_update(self, body):
+        # 这里只认管理员，别人的请求直接 403
         user = self.current_user()
         if user is None or user.get("role") != "admin":
             self.send_json({"ok": False, "message": "只有管理员可以修改用户"}, 403)
@@ -321,7 +321,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def pick_port(start):
-    import socket
+    # 8765 被占了就往后一个个试
     for port in range(start, start + 30):
         with socket.socket() as probe:
             try:

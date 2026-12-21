@@ -1,5 +1,4 @@
-/* 知衡阅卷 主页：模块列表、操作区、演示区 */
-
+// 主页的交互都在这里：点模块、点操作、右边放演示
 let current_user = null;
 let demo_data = null;
 let current_module_key = "";
@@ -44,8 +43,7 @@ function module_ops(mod) {
   return mod.ops || [];
 }
 
-/* ---------- 顶部用户区 ---------- */
-
+// 右上角显示当前账号，管理员多一个小标签
 function render_user_chip() {
   const box = document.getElementById("user_chip");
   box.innerHTML = "";
@@ -55,12 +53,12 @@ function render_user_chip() {
   }
 }
 
-/* ---------- 2 区：模块滚动列表 ---------- */
-
+// 左边那一列：先放 8 个模块，最后补一个用户信息管理
 function render_modules() {
   const list = document.getElementById("module_list");
   list.innerHTML = "";
   const modules = demo_data ? demo_data.modules : [];
+  // 模块按演示数据里的顺序排，最后一个位置留给账号那项
   modules.forEach(function (mod) {
     list.appendChild(build_module_item(mod));
   });
@@ -90,6 +88,7 @@ function highlight_module(key) {
   });
 }
 
+// 切模块：左边高亮跟着换，中间操作和右边演示区一起重画
 function select_module(key) {
   current_module_key = key;
   demo_run_id++;
@@ -100,6 +99,7 @@ function select_module(key) {
     return;
   }
   document.getElementById("demo_title_text").textContent = mod.name + " · 演示区";
+  // account 是本地画的界面，其他模块才走演示流程
   if (key === "account") {
     render_account_home();
   } else {
@@ -107,8 +107,7 @@ function select_module(key) {
   }
 }
 
-/* ---------- 3 区：操作区 ---------- */
-
+// 中间的按钮跟着模块走，account 那项要用 account_ops 现算
 function render_ops() {
   const mod = find_module(current_module_key);
   const body = document.getElementById("ops_body");
@@ -150,8 +149,6 @@ function select_op(op_key) {
     run_demo(mod, op_key);
   }
 }
-
-/* ---------- 4、5 区：演示区 ---------- */
 
 function render_paper_meta() {
   const box = make_el("div", "paper_meta");
@@ -195,12 +192,14 @@ function build_table(table) {
   return node;
 }
 
+// 每一步的卡片：小标题、正文、要点、表格，有哪样画哪样
 function build_step_card(step) {
   const card = make_el("div", "step_card");
   card.appendChild(make_el("div", "step_title", step.title || ""));
   if (step.body) {
     card.appendChild(make_el("div", "step_body", step.body));
   }
+  // items 和 table 都可能没有，所以都套了一层判断
   if (step.items && step.items.length) {
     const ul = make_el("ul", "step_items");
     step.items.forEach(function (line) {
@@ -214,6 +213,7 @@ function build_step_card(step) {
   return card;
 }
 
+// 点一个操作就开始放：一步一步把结果刷出来，最后给结论和下载按钮
 async function run_demo(mod, op_key) {
   const run_id = ++demo_run_id;
   const body = document.getElementById("demo_body");
@@ -232,6 +232,7 @@ async function run_demo(mod, op_key) {
   actions.appendChild(restart);
   body.appendChild(actions);
 
+  // 每步隔半秒，太快了看不清；中途点了别的就靠 run_id 自我了断
   const steps = mod.steps || [];
   for (let i = 0; i < steps.length; i++) {
     await sleep(520);
@@ -258,8 +259,6 @@ async function run_demo(mod, op_key) {
   body.appendChild(conclusion);
   body.scrollTop = body.scrollHeight;
 }
-
-/* ---------- 用户信息管理 ---------- */
 
 function render_account_home() {
   const body = document.getElementById("demo_body");
@@ -295,6 +294,7 @@ async function attach_captcha(slot) {
   slot.innerHTML = res.svg;
 }
 
+// 改密码的表单，管理员进来只看到一句提示
 function build_password_form(body) {
   const box = make_el("div", "account_box");
   if (current_user.role === "admin") {
@@ -338,6 +338,7 @@ function build_password_form(body) {
   const msg = make_el("div", "demo_tip", "");
   const btn = make_el("button", "", "确认修改");
   btn.addEventListener("click", async function () {
+    // 新密码敲两遍对不上就不发请求了
     const old_pwd = document.getElementById("old_pwd").value;
     const new_pwd = document.getElementById("new_pwd").value;
     const new_pwd2 = document.getElementById("new_pwd2").value;
@@ -399,6 +400,7 @@ async function build_user_manager(body) {
   await refresh_users(holder);
 }
 
+// 拉一遍用户列表画成表格
 async function refresh_users(holder) {
   const res = await api_get("/api/admin/users");
   holder.innerHTML = "";
@@ -452,6 +454,7 @@ function build_view_row(tr, user, holder) {
   tr.appendChild(cell);
 }
 
+// 改某一行的时候，把这一行变成输入框
 function build_edit_row(tr, user, holder) {
   const name_td = document.createElement("td");
   const name_input = document.createElement("input");
@@ -493,6 +496,7 @@ function build_edit_row(tr, user, holder) {
   tr.appendChild(cell);
 }
 
+// 管理员导入演示数据：读文件、发给后端、再把左边的模块刷一遍
 function build_import_demo(body) {
   const box = make_el("div", "account_box");
   box.appendChild(make_el("div", "note_text",
@@ -516,6 +520,7 @@ function build_import_demo(body) {
     }
     let data = null;
     try {
+    // 读文件这一步也可能出错，JSON 不合法就不用往下走了
       data = JSON.parse(await file.text());
     } catch (err) {
       msg.textContent = "这个文件不是合法的 JSON";
@@ -536,8 +541,6 @@ function build_import_demo(body) {
   body.appendChild(box);
 }
 
-/* ---------- 收起 / 展开 ---------- */
-
 function bind_fold(button_id, panel_id) {
   const btn = document.getElementById(button_id);
   const panel = document.getElementById(panel_id);
@@ -547,8 +550,7 @@ function bind_fold(button_id, panel_id) {
   });
 }
 
-/* ---------- 启动 ---------- */
-
+// 进页面先看有没有登录，没有就踢回登录页
 async function init_home() {
   const me = await api_get("/api/me");
   if (!me.ok) {
@@ -557,6 +559,7 @@ async function init_home() {
   }
   current_user = me.user;
   render_user_chip();
+  // 登录过了才拉演示数据，没拉到现在就只是个账号页
   const res = await api_get("/api/modules");
   demo_data = res.demo || null;
   render_modules();

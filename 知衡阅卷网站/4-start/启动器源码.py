@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-"""知衡阅卷启动器：双击后启动本机服务，并自动打开浏览器。"""
 
 import os
 import sys
@@ -7,7 +6,7 @@ from pathlib import Path
 
 
 def app_root():
-    """打包成 exe 后，取 exe 所在文件夹的上一级作为程序根目录。"""
+    # 打成 exe 以后，exe 在 4-start 里，根目录是它的上一级
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent.parent
     return Path(__file__).resolve().parent.parent

@@ -1,5 +1,3 @@
-"""图形验证码：服务端生成 SVG 图片，并记住答案等待校验。"""
-
 import random
 import secrets
 import threading
@@ -9,30 +7,34 @@ import time
 LETTERS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 _store = {}
 _lock = threading.Lock()
-CAPTCHA_LIFE = 300
+ALIVE_SECONDS = 300
 
 
-def _clean():
+def _drop_expired():
     now = time.time()
     for key in list(_store.keys()):
-        if _store[key]["time"] + CAPTCHA_LIFE < now:
+        if _store[key]["time"] + ALIVE_SECONDS < now:
             _store.pop(key, None)
 
 
-def new_captcha():
+def new_yanzhengma():
+    # 一个 id 配一张图，答案存在内存里，前端拿不到明文
     code = "".join(random.choice(LETTERS) for _ in range(4))
     cid = secrets.token_hex(8)
     with _lock:
-        _clean()
+        # 顺手把过期的清了，省得字典越攒越大
+        _drop_expired()
         _store[cid] = {"code": code, "time": time.time()}
     return cid, _draw_svg(code)
 
 
-def check_captcha(cid, answer):
+# 核对验证码，对了就把它作废
+def check_yanzhengma(cid, answer):
     if not cid or not answer:
         return False
     with _lock:
-        _clean()
+        _drop_expired()
+        # pop 出来就没了，同一个码只能用一次
         item = _store.pop(cid, None)
     if item is None:
         return False
@@ -40,7 +42,6 @@ def check_captcha(cid, answer):
 
 
 def _draw_svg(code):
-    """画一张带干扰线和旋转的验证码。"""
     width = 132
     height = 46
     parts = [

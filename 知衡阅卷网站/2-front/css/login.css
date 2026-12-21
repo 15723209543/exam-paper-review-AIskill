@@ -1,5 +1,3 @@
-/* 知衡阅卷 登录页 */
-
 .login_body {
   min-height: 100%;
   background:
@@ -20,7 +18,6 @@
   gap: 22px;
 }
 
-/* 绿色区域：欢迎 */
 .welcome_card {
   grid-row: 1 / span 2;
   border-radius: 26px;
@@ -92,7 +89,6 @@
   font-size: 22px;
 }
 
-/* 红色区域：系统亮点（自行排版） */
 .showcase_card {
   border-radius: 24px;
   padding: 24px 28px;
@@ -123,7 +119,6 @@
   white-space: nowrap;
 }
 
-/* 蓝色区域：登录 + 注册 */
 .auth_card {
   border-radius: 26px;
   padding: 34px 36px 30px;

@@ -1,5 +1,3 @@
-/* 知衡阅卷 公共请求与提示 */
-
 async function api_get(path) {
   try {
     const res = await fetch(path, { credentials: "same-origin" });
@@ -9,6 +7,7 @@ async function api_get(path) {
   }
 }
 
+// 所有 POST 都从这里走，统一带 JSON 头
 async function api_post(path, data) {
   try {
     const res = await fetch(path, {
@@ -19,12 +18,14 @@ async function api_post(path, data) {
     });
     return await res.json();
   } catch (err) {
+    // 断网了也别让页面白掉，给个失败对象让调用方去提示
     return { ok: false, message: "网络好像断开了，请稍后再试" };
   }
 }
 
 let toast_timer = null;
 
+// 屏幕顶上蹦一条提示，两秒多自己消失
 function toast(message, is_fail) {
   let box = document.querySelector(".toast");
   if (!box) {
@@ -34,6 +35,7 @@ function toast(message, is_fail) {
   }
   box.textContent = message;
   box.className = "toast show" + (is_fail ? " fail" : "");
+  // 手快点两次也不会叠在一起
   clearTimeout(toast_timer);
   toast_timer = setTimeout(function () {
     box.className = "toast";

@@ -1,5 +1,3 @@
-/* 知衡阅卷 登录 / 注册 */
-
 let captcha_id = "";
 let mode = "login";
 
@@ -8,6 +6,7 @@ function current_captcha_box() {
   return document.querySelector("#" + form_id + " .captcha_img");
 }
 
+// 找后端要一张新验证码，顺便把 id 记住
 async function load_captcha() {
   const res = await api_get("/api/captcha");
   if (!res.ok) {
@@ -20,6 +19,7 @@ async function load_captcha() {
   }
 }
 
+// 登录和注册两个表单来回切，切一次换一张验证码
 function switch_tab(next) {
   mode = next;
   document.querySelectorAll(".auth_tab").forEach(function (tab) {
@@ -41,6 +41,7 @@ function pick(id) {
   return document.getElementById(id).value.trim();
 }
 
+// 登录：验证码先过，再交给后端验密码
 async function do_login() {
   const username = pick("login_user");
   const password = document.getElementById("login_pwd").value;
@@ -61,6 +62,7 @@ async function do_login() {
   });
   if (!res.ok) {
     set_msg(res.message, true);
+    // 验证码错一次就换一张，别让人拿同一个码反复试
     document.getElementById("login_code").value = "";
     load_captcha();
     return;
@@ -69,6 +71,7 @@ async function do_login() {
   window.location.href = "/home.html";
 }
 
+// 注册：两次密码要对得上，用户名后端还会再查一遍
 async function do_register() {
   const username = pick("reg_user");
   const password = document.getElementById("reg_pwd").value;
@@ -94,6 +97,7 @@ async function do_register() {
     load_captcha();
     return;
   }
+  // 注册完直接切回登录，用户名帮人填好，省得再敲一遍
   set_msg("注册成功，请用新账号登录");
   document.getElementById("login_user").value = username;
   document.getElementById("login_pwd").value = "";

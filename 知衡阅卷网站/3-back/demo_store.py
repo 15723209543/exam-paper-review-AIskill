@@ -1,8 +1,3 @@
-"""内置演示数据的读写。
-
-演示数据放在 5-data/demo_data.json，只有管理员可以导入。
-"""
-
 import json
 import os
 from pathlib import Path
@@ -22,18 +17,20 @@ def demo_file():
     return demo_dir() / "demo_data.json"
 
 
+# 读 5-data 里的演示数据，读不出来就当没有
 def load_demo():
     path = demo_file()
     if not path.exists():
         return None
     try:
         return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except ValueError:
+        # 文件被改坏了就当没有，演示区会提示去找管理员导入
         return None
 
 
 def save_demo(payload):
-    """管理员导入演示数据，先做最基本的字段检查。"""
+    # 管理员导入用的，只查最基本的字段，内容对不对不管
     if not isinstance(payload, dict):
         return "数据格式不对，需要是一个 JSON 对象"
     modules = payload.get("modules")
@@ -49,7 +46,7 @@ def save_demo(payload):
     return None
 
 
-def report_text(module_key):
+def get_report(module_key):
     demo = load_demo()
     if demo is None:
         return None
