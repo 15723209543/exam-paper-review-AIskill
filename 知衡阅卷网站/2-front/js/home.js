@@ -7,12 +7,21 @@ let editing_user = "";
 
 const MODULES = [
   {
+    key: "upload",
+    name: "上传资料",
+    icon: "📤",
+    summary: "上传试卷、答卷、课件等新资料，支持图片、PDF、Office 文档，单个不超过 8MB。",
+    ops: [
+      { key: "upload", label: "上传新资料", hint: "选文件传上去，传到桌面 data 的 uploads 里" },
+      { key: "list", label: "已上传的文件", hint: "看看上传过哪些文件、多大多会儿传的" }
+    ]
+  },
+  {
     key: "material",
     name: "材料清点",
     icon: "📋",
-    summary: "上传试卷、答卷、课件与参考答案，核对资料是否齐全，确认评分依据。",
+    summary: "核对试卷、答卷、课件与参考答案是否齐全，确认评分依据。",
     ops: [
-      { key: "upload", label: "上传资料", hint: "支持图片、PDF、Office 文档，单个不超过 8MB" },
       { key: "checklist", label: "核对资料清单", hint: "逐项确认课件、参考答案、评分细则" },
       { key: "precheck", label: "预检题号与页序", hint: "找出缺页、反光、模糊的位置" }
     ]
@@ -343,9 +352,12 @@ async function run_demo(mod, op_key) {
   actions.appendChild(restart);
   body.appendChild(actions);
 
-  // 上传是唯一要真文件的地方，不管有没有样例都放出来
-  if (mod.key === "material" && op_key === "upload") {
+  // 上传相关的两个操作要真文件，不管有没有样例都放出来
+  if (mod.key === "upload" && op_key === "upload") {
     body.appendChild(build_upload_box());
+  }
+  if (mod.key === "upload" && op_key === "list") {
+    body.appendChild(build_upload_list_box());
   }
 
   const result = demo_op_result(mod.key, op_key);
@@ -388,8 +400,6 @@ async function run_demo(mod, op_key) {
   body.appendChild(conclusion);
   body.scrollTop = body.scrollHeight;
 }
-
-/* ---------- 上传资料 ---------- */
 
 function format_size(size) {
   if (size >= 1024 * 1024) {
@@ -505,7 +515,14 @@ function build_upload_box() {
   return box;
 }
 
-/* ---------- 用户信息管理 ---------- */
+function build_upload_list_box() {
+  const box = make_el("div", "upload_box");
+  box.appendChild(make_el("div", "upload_title", "已上传的文件"));
+  const list = make_el("div", "upload_list");
+  box.appendChild(list);
+  refresh_upload_list(list);
+  return box;
+}
 
 function render_account_home() {
   const body = document.getElementById("demo_body");
