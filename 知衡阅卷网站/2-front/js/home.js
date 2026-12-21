@@ -760,20 +760,21 @@ function build_edit_row(tr, user, holder) {
   tr.appendChild(cell);
 }
 
-// 管理员导入样例数据：内置的一份，或者自己挑一个 JSON
+// 管理员导入样例数据：内置的三份之一，或者自己挑一个 JSON
 function build_import_demo(body) {
   const box = make_el("div", "account_box");
   box.appendChild(make_el("div", "note_text",
     "样例数据不会自动加载，要在这里手导。导入后会覆盖当前的样例数据，只有管理员可以操作。"));
-  const status = make_el("div", "demo_tip",
-    "当前：" + (demo_data && demo_data.meta ? demo_data.meta.title || demo_data.meta.paper : "还没有导入"));
-  box.appendChild(status);
+  const cur = demo_data && demo_data.meta
+    ? ((demo_data.meta.student || "") + " · " + (demo_data.meta.title || demo_data.meta.paper || ""))
+    : "还没有导入";
+  box.appendChild(make_el("div", "demo_tip", "当前：" + cur));
 
-  const sample_row = make_el("div", "file_row");
-  const sample_btn = make_el("button", "", "导入内置样例");
-  sample_row.appendChild(sample_btn);
-  sample_row.appendChild(make_el("span", "demo_tip", "5-data 里的 sample_data.json，一份离散数学期中卷"));
-  box.appendChild(sample_row);
+  const sample_box = make_el("div", "sample_list");
+  box.appendChild(sample_box);
+  const msg = make_el("div", "demo_tip", "");
+  box.appendChild(msg);
+  fill_sample_list(sample_box);
 
   const row = make_el("div", "file_row");
   const file_input = document.createElement("input");
@@ -783,18 +784,6 @@ function build_import_demo(body) {
   const btn = make_el("button", "ghost", "导入选中的 JSON");
   row.appendChild(btn);
   box.appendChild(row);
-  const msg = make_el("div", "demo_tip", "");
-  box.appendChild(msg);
-
-  sample_btn.addEventListener("click", async function () {
-    const res = await api_post("/api/admin/sample/import", {});
-    toast(res.message, !res.ok);
-    if (res.ok) {
-      msg.textContent = "内置样例已导入，左侧模块现在有结果可看。";
-      await reload_demo();
-      select_module(ACCOUNT_MODULE.key);
-    }
-  });
 
   btn.addEventListener("click", async function () {
     const file = file_input.files[0];
@@ -815,11 +804,35 @@ function build_import_demo(body) {
       return;
     }
     toast("样例数据已导入");
-    msg.textContent = "导入成功，左侧模块已刷新。";
     await reload_demo();
-    select_module(ACCOUNT_MODULE.key);
+    render_account_op("import_demo");
   });
   body.appendChild(box);
+}
+
+async function fill_sample_list(holder) {
+  const res = await api_get("/api/admin/samples");
+  holder.innerHTML = "";
+  if (!res.ok) {
+    holder.appendChild(make_el("div", "demo_tip", res.message || "没有读到内置样例"));
+    return;
+  }
+  holder.appendChild(make_el("div", "demo_tip", "5-data 里带着的内置样例，选一份导入（不会自动加载）："));
+  res.samples.forEach(function (item) {
+    const line = make_el("div", "file_row");
+    line.appendChild(make_el("span", "", item.student || item.file));
+    const btn = make_el("button", "small", "导入这份");
+    btn.addEventListener("click", async function () {
+      const r = await api_post("/api/admin/sample/import", { file: item.file });
+      toast(r.message, !r.ok);
+      if (r.ok) {
+        await reload_demo();
+        render_account_op("import_demo");
+      }
+    });
+    line.appendChild(btn);
+    holder.appendChild(line);
+  });
 }
 
 async function reload_demo() {

@@ -7,7 +7,6 @@ async function api_get(path) {
   }
 }
 
-// 所有 POST 都从这里走，统一带 JSON 头
 async function api_post(path, data) {
   try {
     const res = await fetch(path, {

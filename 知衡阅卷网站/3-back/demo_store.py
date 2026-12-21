@@ -9,10 +9,22 @@ def demo_file():
     return user_store.data_dir() / "demo_data.json"
 
 
-def sample_file():
+def sample_dir():
     root = os.environ.get("ZH_APP_ROOT")
     base = Path(root) if root else Path(__file__).resolve().parent.parent
-    return base / "5-data" / "sample_data.json"
+    return base / "5-data"
+
+
+def list_samples():
+    # 5-data 里带了三份样例，列出来给管理员挑，不点导入不会用上
+    result = []
+    for path in sorted(sample_dir().glob("sample_data_*.json")):
+        try:
+            meta = json.loads(path.read_text(encoding="utf-8")).get("meta", {})
+        except (OSError, ValueError):
+            continue
+        result.append({"file": path.name, "student": meta.get("student", ""), "title": meta.get("title", "")})
+    return result
 
 
 # 读导入过的样例结果，读不出来就当没有
@@ -26,10 +38,12 @@ def load_demo():
         return None
 
 
-def load_sample():
-    # 5-data 里随身带的那份样例，只有管理员点了导入才会被读进来
-    path = sample_file()
-    if not path.exists():
+def load_sample(name):
+    # 只有管理员点了某份内置样例才读，名字对不上的一律不给
+    if not name or "/" in name or "\\" in name or ".." in name or not name.startswith("sample_data_"):
+        return None
+    path = sample_dir() / name
+    if not path.is_file():
         return None
     try:
         return json.loads(path.read_text(encoding="utf-8"))

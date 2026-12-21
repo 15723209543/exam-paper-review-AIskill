@@ -207,6 +207,16 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self.send_ok(users=user_store.list_users())
             return
+        if path == "/api/admin/samples":
+            user = self.current_user()
+            if user is None:
+                self.send_json({"ok": False, "message": "还没有登录"}, 401)
+                return
+            if user.get("role") != "admin":
+                self.send_json({"ok": False, "message": "只有管理员可以查看内置样例"}, 403)
+                return
+            self.send_ok(samples=demo_store.list_samples())
+            return
 
         if path.startswith("/api/"):
             self.send_fail("接口不存在", 404)
@@ -339,9 +349,9 @@ class Handler(BaseHTTPRequestHandler):
         if user is None or user.get("role") != "admin":
             self.send_json({"ok": False, "message": "只有管理员可以导入样例数据"}, 403)
             return
-        sample = demo_store.load_sample()
+        sample = demo_store.load_sample(body.get("file", ""))
         if sample is None:
-            self.send_fail("5-data 里没有找到 sample_data.json")
+            self.send_fail("5-data 里没有这份样例")
             return
         error = demo_store.save_demo(sample)
         if error:
