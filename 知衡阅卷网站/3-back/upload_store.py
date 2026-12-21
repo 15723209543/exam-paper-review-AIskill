@@ -86,13 +86,26 @@ def delete_upload(name):
 
 
 def ensure_default_files():
-    # data/uploads 是空的时候，把 5-data/default_uploads 里带的那份测试资料整个文件夹放进去
+    # data/uploads 是空的时候，把 5-data 里三个学生文件夹的卷子、答卷、答案放进 uploads/学生名
     target = upload_dir()
     if any(target.iterdir()):
         return
     root = os.environ.get("ZH_APP_ROOT")
     base = Path(root) if root else Path(__file__).resolve().parent.parent
-    source = base / "5-data" / "default_uploads"
-    if not source.is_dir():
-        return
-    shutil.copytree(source, target, dirs_exist_ok=True)
+    for folder in sorted((base / "5-data").iterdir()):
+        if not (folder / "sample_data.json").is_file():
+            continue
+        out = target / folder.name
+        out.mkdir(parents=True, exist_ok=True)
+        for item in folder.iterdir():
+            if item.is_file() and item.suffix.lower() == ".txt":
+                shutil.copy2(item, out / item.name)
+
+
+def clear_uploads():
+    base = upload_dir()
+    for item in base.iterdir():
+        if item.is_dir():
+            shutil.rmtree(item)
+        else:
+            item.unlink()

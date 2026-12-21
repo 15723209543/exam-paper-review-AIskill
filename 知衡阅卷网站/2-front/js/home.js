@@ -484,6 +484,9 @@ function build_upload_box() {
   const list = make_el("div", "upload_list");
   box.appendChild(list);
   refresh_upload_list(list);
+  if (current_user.role === "admin") {
+    box.appendChild(build_clear_button(list));
+  }
 
   btn.addEventListener("click", async function () {
     const files = Array.from(folder_input.files || []);
@@ -522,7 +525,23 @@ function build_upload_list_box() {
   const list = make_el("div", "upload_list");
   box.appendChild(list);
   refresh_upload_list(list);
+  if (current_user.role === "admin") {
+    box.appendChild(build_clear_button(list));
+  }
   return box;
+}
+
+function build_clear_button(list) {
+  const btn = make_el("button", "small danger", "清空全部上传资料");
+  btn.addEventListener("click", async function () {
+    if (!confirm("确定清空 uploads 里的全部上传资料吗？")) {
+      return;
+    }
+    const res = await api_post("/api/uploads/clear", {});
+    toast(res.message, !res.ok);
+    refresh_upload_list(list);
+  });
+  return btn;
 }
 
 function render_account_home() {

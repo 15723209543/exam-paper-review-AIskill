@@ -256,6 +256,8 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_upload(body)
         elif path == "/api/uploads/delete":
             self.handle_upload_delete(body)
+        elif path == "/api/uploads/clear":
+            self.handle_upload_clear(body)
         else:
             self.send_fail("接口不存在", 404)
 
@@ -380,6 +382,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send_fail(error)
             return
         self.send_ok(message="文件已删除", files=upload_store.list_uploads())
+
+    def handle_upload_clear(self, body):
+        # 一键清空 uploads，只有管理员能动
+        user = self.current_user()
+        if user is None or user.get("role") != "admin":
+            self.send_json({"ok": False, "message": "只有管理员可以清空上传的资料"}, 403)
+            return
+        upload_store.clear_uploads()
+        self.send_ok(message="上传的资料已清空", files=[])
 
 
 def pick_port(start):

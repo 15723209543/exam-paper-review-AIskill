@@ -24,7 +24,6 @@ async function api_post(path, data) {
 
 let toast_timer = null;
 
-// 屏幕顶上蹦一条提示，两秒多自己消失
 function toast(message, is_fail) {
   let box = document.querySelector(".toast");
   if (!box) {

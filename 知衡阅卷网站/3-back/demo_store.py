@@ -16,14 +16,15 @@ def sample_dir():
 
 
 def list_samples():
-    # 5-data 里带了三份样例，列出来给管理员挑，不点导入不会用上
+    # 5-data 里一个学生一个文件夹，里面的 sample_data.json 就是一个样例
     result = []
-    for path in sorted(sample_dir().glob("sample_data_*.json")):
+    for path in sorted(sample_dir().glob("*/sample_data.json")):
         try:
             meta = json.loads(path.read_text(encoding="utf-8")).get("meta", {})
         except (OSError, ValueError):
             continue
-        result.append({"file": path.name, "student": meta.get("student", ""), "title": meta.get("title", "")})
+        result.append({"file": path.parent.name + "/sample_data.json",
+                       "student": meta.get("student", ""), "title": meta.get("title", "")})
     return result
 
 
@@ -40,10 +41,10 @@ def load_demo():
 
 def load_sample(name):
     # 只有管理员点了某份内置样例才读，名字对不上的一律不给
-    if not name or "/" in name or "\\" in name or ".." in name or not name.startswith("sample_data_"):
+    if not name or ".." in name or ":" in name or not name.endswith("/sample_data.json"):
         return None
-    path = sample_dir() / name
-    if not path.is_file():
+    path = (sample_dir() / name).resolve()
+    if sample_dir().resolve() not in path.parents or not path.is_file():
         return None
     try:
         return json.loads(path.read_text(encoding="utf-8"))
