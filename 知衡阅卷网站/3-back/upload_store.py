@@ -8,7 +8,7 @@ from pathlib import Path
 import user_store
 
 
-ALLOW_EXT = [".jpg", ".jpeg", ".png", ".pdf", ".docx", ".pptx", ".txt", ".md", ".zip"]
+ALLOW_EXT = [".jpg", ".jpeg", ".png", ".pdf", ".docx", ".pptx", ".txt", ".md", ".zip", ".json"]
 MAX_SIZE = 8 * 1024 * 1024
 
 

@@ -68,6 +68,24 @@ def save_demo(payload):
     return None
 
 
+def import_from_upload(rel_name):
+    # 上传的文件夹里带了 sample_data.json，就把它当成当前样例
+    path = user_store.data_dir() / "uploads" / Path(*rel_name.replace("\\", "/").split("/"))
+    if not path.is_file():
+        return "上传的 sample_data.json 没找到"
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return "上传的 sample_data.json 不是合法的 JSON"
+    return save_demo(payload)
+
+
+def clear_demo():
+    path = demo_file()
+    if path.exists():
+        path.unlink()
+
+
 def get_report(module_key):
     demo = load_demo()
     if demo is None:

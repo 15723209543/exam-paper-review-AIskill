@@ -512,6 +512,10 @@ function build_upload_box() {
     }
     if (ok_count > 0) {
       toast("已上传 " + ok_count + " 个文件");
+      folder_input.value = "";
+      await reload_demo();
+      select_op("upload");
+      return;
     }
     folder_input.value = "";
     refresh_upload_list(list);
@@ -788,6 +792,20 @@ function build_import_demo(body) {
     ? ((demo_data.meta.student || "") + " · " + (demo_data.meta.title || demo_data.meta.paper || ""))
     : "还没有导入";
   box.appendChild(make_el("div", "demo_tip", "当前：" + cur));
+
+  const clear_btn = make_el("button", "small danger", "清除已导入的样例数据");
+  clear_btn.addEventListener("click", async function () {
+    if (!confirm("确定清除当前导入的样例数据吗？清掉以后各个模块就没有结果了。")) {
+      return;
+    }
+    const r = await api_post("/api/admin/demo/clear", {});
+    toast(r.message, !r.ok);
+    if (r.ok) {
+      await reload_demo();
+      render_account_op("import_demo");
+    }
+  });
+  box.appendChild(clear_btn);
 
   const sample_box = make_el("div", "sample_list");
   box.appendChild(sample_box);

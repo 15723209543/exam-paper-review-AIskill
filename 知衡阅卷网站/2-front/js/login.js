@@ -70,7 +70,6 @@ async function do_login() {
   window.location.href = "/home.html";
 }
 
-// 注册：两次密码要对得上，用户名后端还会再查一遍
 async function do_register() {
   const username = pick("reg_user");
   const password = document.getElementById("reg_pwd").value;

@@ -251,6 +251,8 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_admin_delete(body)
         elif path == "/api/admin/demo/import":
             self.handle_demo_import(body)
+        elif path == "/api/admin/demo/clear":
+            self.handle_demo_clear(body)
         elif path == "/api/admin/sample/import":
             self.handle_sample_import(body)
         elif path == "/api/upload":
@@ -367,11 +369,27 @@ class Handler(BaseHTTPRequestHandler):
         if user is None:
             self.send_json({"ok": False, "message": "还没有登录"}, 401)
             return
-        error = upload_store.save_upload(body.get("name", ""), body.get("data", ""))
+        name = body.get("name", "")
+        error = upload_store.save_upload(name, body.get("data", ""))
         if error:
             self.send_fail(error)
             return
-        self.send_ok(message="文件已上传", files=upload_store.list_uploads())
+        message = "文件已上传"
+        if name.replace("\\", "/").endswith("sample_data.json"):
+            demo_error = demo_store.import_from_upload(name)
+            if demo_error:
+                self.send_fail("文件传上去了，但样例数据没用上：" + demo_error)
+                return
+            message = "文件已上传，样例数据已切换成这份"
+        self.send_ok(message=message, files=upload_store.list_uploads())
+
+    def handle_demo_clear(self, body):
+        user = self.current_user()
+        if user is None or user.get("role") != "admin":
+            self.send_json({"ok": False, "message": "只有管理员可以清除样例数据"}, 403)
+            return
+        demo_store.clear_demo()
+        self.send_ok(message="已清除导入的样例数据")
 
     def handle_upload_delete(self, body):
         user = self.current_user()
