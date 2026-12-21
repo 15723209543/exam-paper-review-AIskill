@@ -10,9 +10,9 @@ const MODULES = [
     key: "upload",
     name: "上传资料",
     icon: "📤",
-    summary: "上传试卷、答卷、课件等新资料，支持图片、PDF、Office 文档，单个不超过 8MB。",
+    summary: "上传试卷、答卷、课件等新资料：选一个文件夹整夹传上去，支持图片、PDF、Office 文档，单个不超过 8MB。",
     ops: [
-      { key: "upload", label: "上传新资料", hint: "选文件传上去，传到桌面 data 的 uploads 里" },
+      { key: "upload", label: "上传资料文件夹", hint: "选一个文件夹（里面放试卷、答卷、答案），整夹传到桌面 data 的 uploads 里" },
       { key: "list", label: "已上传的文件", hint: "看看上传过哪些文件、多大多会儿传的" }
     ]
   },
@@ -468,22 +468,17 @@ function read_file_base64(file) {
 
 function build_upload_box() {
   const box = make_el("div", "upload_box");
-  box.appendChild(make_el("div", "upload_title", "上传新资料"));
+  box.appendChild(make_el("div", "upload_title", "上传资料文件夹"));
   box.appendChild(make_el("div", "upload_tip",
-    "可以选单个文件，也可以选整个文件夹一次传完（比如一个文件夹里放试卷、答卷、答案）。支持 jpg / jpeg / png / pdf / docx / pptx / txt / md / zip，单个文件不超过 8MB，传到桌面 data 文件夹里的 uploads。"));
+    "选一个文件夹整体传上去，文件夹里放试卷、答卷、答案都行。支持 jpg / jpeg / png / pdf / docx / pptx / txt / md / zip，单个文件不超过 8MB，文件会存到桌面 data 文件夹里的 uploads，文件夹层级原样保留。"));
   const row = make_el("div", "upload_row");
-  const file_input = document.createElement("input");
-  file_input.type = "file";
-  file_input.multiple = true;
-  file_input.accept = ".jpg,.jpeg,.png,.pdf,.docx,.pptx,.txt,.md,.zip";
-  row.appendChild(file_input);
   // 选文件夹用的，webkitdirectory 是 Chrome 系浏览器的老写法，Edge 也认
   const folder_input = document.createElement("input");
   folder_input.type = "file";
   folder_input.multiple = true;
   folder_input.setAttribute("webkitdirectory", "");
   row.appendChild(folder_input);
-  const btn = make_el("button", "", "上传");
+  const btn = make_el("button", "", "上传整个文件夹");
   row.appendChild(btn);
   box.appendChild(row);
   const list = make_el("div", "upload_list");
@@ -491,12 +486,9 @@ function build_upload_box() {
   refresh_upload_list(list);
 
   btn.addEventListener("click", async function () {
-    let files = Array.from(file_input.files || []);
+    const files = Array.from(folder_input.files || []);
     if (!files.length) {
-      files = Array.from(folder_input.files || []);
-    }
-    if (!files.length) {
-      toast("先选文件或者文件夹", true);
+      toast("先选一个文件夹", true);
       return;
     }
     let ok_count = 0;
@@ -518,7 +510,6 @@ function build_upload_box() {
     if (ok_count > 0) {
       toast("已上传 " + ok_count + " 个文件");
     }
-    file_input.value = "";
     folder_input.value = "";
     refresh_upload_list(list);
   });
