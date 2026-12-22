@@ -69,7 +69,6 @@ def _find(users, username):
 
 
 def ensure_admin():
-    # 每次启动都把两个管理员刷回固定密码，防止有人去改文件
     with _lock:
         users = _read_users()
         # 老的 users.json 里可能还没有第二个管理员，缺的补上，密码每次都重置
@@ -121,7 +120,6 @@ def check_password(username, password):
 
 
 def register(username, password):
-    # 注册普通用户，成了返回 None，没成把错误话术带回去
     username = (username or "").strip()
     if not (2 <= len(username) <= 20):
         return "用户名长度需要 2 到 20 个字符"

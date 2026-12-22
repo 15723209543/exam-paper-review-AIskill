@@ -425,21 +425,20 @@ async function refresh_upload_list(holder) {
   }
   const table = make_el("table", "step_table");
   const head = document.createElement("tr");
-  ["文件名", "大小", "上传时间"].forEach(function (text) {
+  ["文件名", "大小", "上传时间", "上传者"].forEach(function (text) {
     head.appendChild(make_el("th", "", text));
   });
-  if (current_user.role === "admin") {
-    head.appendChild(make_el("th", "", "操作"));
-  }
+  head.appendChild(make_el("th", "", "操作"));
   table.appendChild(head);
-  // 一行一个文件，管理员多一列删除按钮
+  // 一行一个文件，自己传的或者管理员才给删除按钮
   res.files.forEach(function (file) {
     const tr = document.createElement("tr");
     tr.appendChild(make_el("td", "", file.name));
     tr.appendChild(make_el("td", "", format_size(file.size)));
     tr.appendChild(make_el("td", "", file.time));
-    if (current_user.role === "admin") {
-      const cell = make_el("td", "ops_cell");
+    tr.appendChild(make_el("td", "", file.owner || "系统默认"));
+    const cell = make_el("td", "ops_cell");
+    if (current_user.role === "admin" || file.owner === current_user.username) {
       const del_btn = make_el("button", "small danger", "删除");
       del_btn.addEventListener("click", async function () {
         if (!confirm("确定删除 " + file.name + " 吗？")) {
@@ -450,8 +449,8 @@ async function refresh_upload_list(holder) {
         refresh_upload_list(holder);
       });
       cell.appendChild(del_btn);
-      tr.appendChild(cell);
     }
+    tr.appendChild(cell);
     table.appendChild(tr);
   });
   holder.appendChild(table);
@@ -475,7 +474,7 @@ function build_upload_box() {
   const box = make_el("div", "upload_box");
   box.appendChild(make_el("div", "upload_title", "上传资料文件夹"));
   box.appendChild(make_el("div", "upload_tip",
-    "选一个文件夹整体传上去，文件夹里放试卷、答卷、答案都行。支持 jpg / jpeg / png / pdf / docx / pptx / txt / md / zip，单个文件不超过 8MB，文件会存到桌面 data 文件夹里的 uploads，文件夹层级原样保留。"));
+    "选一个文件夹整体传上去，文件夹里放试卷、答卷、答案都行。支持 jpg / jpeg / png / pdf / docx / pptx / txt / md / zip，单个文件不超过 8MB，文件会存到桌面 data 文件夹里的 uploads，文件夹层级原样保留。自己传的可以删，管理员能看所有人的上传并删除。"));
   const row = make_el("div", "upload_row");
   // 选文件夹用的，webkitdirectory 是 Chrome 系浏览器的老写法，Edge 也认
   const folder_input = document.createElement("input");
@@ -531,6 +530,7 @@ function build_upload_box() {
 function build_upload_list_box() {
   const box = make_el("div", "upload_box");
   box.appendChild(make_el("div", "upload_title", "已上传的文件"));
+  box.appendChild(make_el("div", "upload_tip", "每行都带上传者：自己传的能删，管理员能删所有人的。"));
   const list = make_el("div", "upload_list");
   box.appendChild(list);
   refresh_upload_list(list);

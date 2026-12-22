@@ -19,18 +19,46 @@ def upload_dir():
     return path
 
 
+def _meta_path():
+    return user_store.data_dir() / "uploads_meta.json"
+
+
+def _read_meta():
+    # uploads_meta.json 记着每个上传文件是谁传的，读不出来就当没有
+    path = _meta_path()
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _write_meta(meta):
+    # 写回去的时候缩进两格，方便人直接打开看
+    _meta_path().write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def get_owner(rel_name):
+    return _read_meta().get(_clean_rel(rel_name), {}).get("owner", "")
+
+
 def list_uploads():
     # 文件夹里的也一起列出来，名字带相对路径，比如 2026离散数学期中/试卷.txt
     base = upload_dir()
+    meta = _read_meta()
     result = []
     for folder, dirs, files in os.walk(base):
         for name in files:
             item = Path(folder) / name
             info = item.stat()
+            rel = item.relative_to(base).as_posix()
             result.append({
-                "name": item.relative_to(base).as_posix(),
+                "name": rel,
                 "size": info.st_size,
                 "time": time.strftime("%Y-%m-%d %H:%M", time.localtime(info.st_mtime)),
+                "owner": meta.get(rel, {}).get("owner", ""),
             })
     result.sort(key=lambda one: one["time"], reverse=True)
     return result
@@ -42,7 +70,7 @@ def _clean_rel(name):
     return "/".join(part.replace(":", "").replace("*", "").replace("?", "") for part in parts)
 
 
-def save_upload(name, data_b64):
+def save_upload(name, data_b64, owner=""):
     rel = _clean_rel(name)
     if not rel:
         return "文件名不能为空"
@@ -67,6 +95,9 @@ def save_upload(name, data_b64):
         target.write_bytes(data)
     except OSError:
         return "这个文件名存不了，检查一下有没有特殊字符"
+    meta = _read_meta()
+    meta[target.relative_to(upload_dir()).as_posix()] = {"owner": owner}
+    _write_meta(meta)
     return None
 
 
@@ -78,6 +109,9 @@ def delete_upload(name):
     if not target.is_file():
         return "没有这个文件"
     target.unlink()
+    meta = _read_meta()
+    meta.pop(rel, None)
+    _write_meta(meta)
     # 文件夹空了就顺手收掉
     parent = target.parent
     while parent != upload_dir() and parent.is_dir() and not any(parent.iterdir()):
@@ -110,6 +144,7 @@ def clear_uploads():
             shutil.rmtree(item)
         else:
             item.unlink()
+    _write_meta({})
 
 
 def list_datasets():

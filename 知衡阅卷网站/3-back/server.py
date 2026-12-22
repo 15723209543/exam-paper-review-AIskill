@@ -378,7 +378,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": False, "message": "还没有登录"}, 401)
             return
         name = body.get("name", "")
-        error = upload_store.save_upload(name, body.get("data", ""))
+        error = upload_store.save_upload(name, body.get("data", ""), user["username"])
         if error:
             self.send_fail(error)
             return
@@ -401,10 +401,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def handle_upload_delete(self, body):
         user = self.current_user()
-        if user is None or user.get("role") != "admin":
-            self.send_json({"ok": False, "message": "只有管理员可以删除文件"}, 403)
+        if user is None:
+            self.send_json({"ok": False, "message": "还没有登录"}, 401)
             return
-        error = upload_store.delete_upload(body.get("name", ""))
+        name = body.get("name", "")
+        owner = upload_store.get_owner(name)
+        if user.get("role") != "admin" and owner != user["username"]:
+            self.send_json({"ok": False, "message": "只能删除自己上传的资料"}, 403)
+            return
+        error = upload_store.delete_upload(name)
         if error:
             self.send_fail(error)
             return
