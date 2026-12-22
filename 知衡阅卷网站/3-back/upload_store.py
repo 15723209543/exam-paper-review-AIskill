@@ -1,5 +1,6 @@
 import base64
 import binascii
+import json
 import os
 import shutil
 import time
@@ -109,3 +110,17 @@ def clear_uploads():
             shutil.rmtree(item)
         else:
             item.unlink()
+
+
+def list_datasets():
+    # uploads 里带 sample_data.json 的文件夹，就是可以切换的几份学生资料
+    base = upload_dir()
+    result = []
+    for path in sorted(base.rglob("sample_data.json")):
+        try:
+            meta = json.loads(path.read_text(encoding="utf-8")).get("meta", {})
+        except (OSError, ValueError):
+            continue
+        result.append({"file": path.relative_to(base).as_posix(),
+                       "student": meta.get("student", ""), "title": meta.get("title", "")})
+    return result

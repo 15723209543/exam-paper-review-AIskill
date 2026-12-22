@@ -13,6 +13,7 @@ const MODULES = [
     summary: "上传试卷、答卷、课件等新资料：选一个文件夹整夹传上去，支持图片、PDF、Office 文档，单个不超过 8MB。",
     ops: [
       { key: "upload", label: "上传资料文件夹", hint: "选一个文件夹（里面放试卷、答卷、答案），整夹传到桌面 data 的 uploads 里" },
+      { key: "switch", label: "切换当前资料", hint: "传了多个学生的文件夹时，在这里选现在用哪一份" },
       { key: "list", label: "已上传的文件", hint: "看看上传过哪些文件、多大多会儿传的" }
     ]
   },
@@ -358,6 +359,10 @@ async function run_demo(mod, op_key) {
   if (mod.key === "upload" && op_key === "list") {
     body.appendChild(build_upload_list_box());
   }
+  if (mod.key === "upload" && op_key === "switch") {
+    body.appendChild(build_switch_box());
+    return;
+  }
 
   const result = demo_op_result(mod.key, op_key);
   if (!result) {
@@ -546,6 +551,48 @@ function build_clear_button(list) {
     refresh_upload_list(list);
   });
   return btn;
+}
+
+function build_switch_box() {
+  const box = make_el("div", "upload_box");
+  box.appendChild(make_el("div", "upload_title", "切换当前资料"));
+  box.appendChild(make_el("div", "upload_tip", "从已上传的文件夹里挑一份。选了以后，材料清点、题目识别这些就都跟着这一份走。"));
+  const holder = make_el("div", "upload_list");
+  box.appendChild(holder);
+  fill_switch_list(holder);
+  return box;
+}
+
+async function fill_switch_list(holder) {
+  const res = await api_get("/api/uploads/datasets");
+  holder.innerHTML = "";
+  if (!res.ok) {
+    holder.appendChild(make_el("div", "demo_tip", res.message || "没有读到已上传的资料"));
+    return;
+  }
+  if (!res.datasets || !res.datasets.length) {
+    holder.appendChild(make_el("div", "demo_tip", "uploads 里还没有带 sample_data.json 的文件夹，先去「上传资料文件夹」传一个学生文件夹。"));
+    return;
+  }
+  res.datasets.forEach(function (item) {
+    const line = make_el("div", "file_row");
+    const in_use = demo_data && demo_data.meta && demo_data.meta.student === item.student;
+    line.appendChild(make_el("span", "", item.student || item.file));
+    if (in_use) {
+      line.appendChild(make_el("span", "demo_tip", "（当前）"));
+    }
+    const btn = make_el("button", "small", in_use ? "重新使用" : "使用这份");
+    btn.addEventListener("click", async function () {
+      const r = await api_post("/api/uploads/use", { file: item.file });
+      toast(r.message, !r.ok);
+      if (r.ok) {
+        await reload_demo();
+        select_op("switch");
+      }
+    });
+    line.appendChild(btn);
+    holder.appendChild(line);
+  });
 }
 
 function render_account_home() {

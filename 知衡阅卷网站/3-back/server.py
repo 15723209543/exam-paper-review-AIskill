@@ -179,6 +179,13 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self.send_ok(files=upload_store.list_uploads())
             return
+        if path == "/api/uploads/datasets":
+            user = self.current_user()
+            if user is None:
+                self.send_json({"ok": False, "message": "还没有登录"}, 401)
+                return
+            self.send_ok(datasets=upload_store.list_datasets())
+            return
         if path == "/api/report":
             key = (query.get("key") or [""])[0]
             text = demo_store.get_report(key)
@@ -261,6 +268,8 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_upload_delete(body)
         elif path == "/api/uploads/clear":
             self.handle_upload_clear(body)
+        elif path == "/api/uploads/use":
+            self.handle_upload_use(body)
         else:
             self.send_fail("接口不存在", 404)
 
@@ -275,7 +284,6 @@ class Handler(BaseHTTPRequestHandler):
         self.send_ok(message="注册成功，请登录")
 
     def handle_login(self, body):
-        # 先看验证码再看密码，验证码一次就废
         if not yanzhengma.check_yanzhengma(body.get("captcha_id"), body.get("captcha_code")):
             self.send_fail("验证码不对，请重新输入")
             return
@@ -410,6 +418,21 @@ class Handler(BaseHTTPRequestHandler):
             return
         upload_store.clear_uploads()
         self.send_ok(message="上传的资料已清空", files=[])
+
+    def handle_upload_use(self, body):
+        # 在已上传的几份学生资料里挑一份当现在的样例
+        user = self.current_user()
+        if user is None:
+            self.send_json({"ok": False, "message": "还没有登录"}, 401)
+            return
+        rel = body.get("file", "")
+        error = demo_store.import_from_upload(rel)
+        if error:
+            self.send_fail(error)
+            return
+        demo = demo_store.load_demo() or {}
+        student = (demo.get("meta") or {}).get("student", "")
+        self.send_ok(message="已切换到 " + student)
 
 
 def pick_port(start):

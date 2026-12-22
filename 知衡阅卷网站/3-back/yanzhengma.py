@@ -26,7 +26,6 @@ def new_yanzhengma():
     return cid, _draw_svg(code)
 
 
-# 核对验证码，对了就把它作废
 def check_yanzhengma(cid, answer):
     if not cid or not answer:
         return False
