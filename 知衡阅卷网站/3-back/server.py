@@ -71,7 +71,7 @@ def drop_session(token):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "ZhiHengReview/1.0"
+    server_version = "zhiheng-review/1.0"
 
     def log_message(self, fmt, *args):
         if os.environ.get("ZH_QUIET"):
