@@ -1,37 +1,37 @@
-let captcha_id = "";
+let yzm_id = "";
 let mode = "login";
 
-function current_captcha_box() {
+function nowyzm() {
   const form_id = mode === "login" ? "form_login" : "form_register";
   return document.querySelector("#" + form_id + " .captcha_img");
 }
 
 // 找后端要一张新验证码，顺便把 id 记住
-async function load_captcha() {
-  const res = await api_get("/api/captcha");
+async function loadyzm() {
+  const res = await getapi("/api/captcha");
   if (!res.ok) {
     return;
   }
-  captcha_id = res.id;
-  const box = current_captcha_box();
+  yzm_id = res.id;
+  const box = nowyzm();
   if (box) {
     box.innerHTML = res.svg;
   }
 }
 
 // 登录和注册两个表单来回切，切一次换一张验证码
-function switch_tab(next) {
+function switchtab(next) {
   mode = next;
   document.querySelectorAll(".auth_tab").forEach(function (tab) {
     tab.classList.toggle("active", tab.dataset.tab === next);
   });
   document.getElementById("form_login").classList.toggle("hidden", next !== "login");
   document.getElementById("form_register").classList.toggle("hidden", next !== "register");
-  set_msg("");
-  load_captcha();
+  showmsg("");
+  loadyzm();
 }
 
-function set_msg(text, bad) {
+function showmsg(text, bad) {
   const box = document.getElementById("auth_msg");
   box.textContent = text || "";
   box.classList.toggle("bad", !!bad);
@@ -41,90 +41,90 @@ function pick(id) {
   return document.getElementById(id).value.trim();
 }
 
-async function do_login() {
+async function gologin() {
   const username = pick("login_user");
   const password = document.getElementById("login_pwd").value;
   const code = pick("login_code");
   if (!username || !password) {
-    set_msg("请把用户名和密码填完整", true);
+    showmsg("请把用户名和密码填完整", true);
     return;
   }
   if (!code) {
-    set_msg("请填写右边的验证码", true);
+    showmsg("请填写右边的验证码", true);
     return;
   }
-  const res = await api_post("/api/login", {
+  const res = await postapi("/api/login", {
     username: username,
     password: password,
-    captcha_id: captcha_id,
+    yzm_id: yzm_id,
     captcha_code: code
   });
   if (!res.ok) {
-    set_msg(res.message, true);
+    showmsg(res.message, true);
     // 验证码错一次就换一张，别让人拿同一个码反复试
     document.getElementById("login_code").value = "";
-    load_captcha();
+    loadyzm();
     return;
   }
-  set_msg("登录成功，正在进入…");
+  showmsg("登录成功，正在进入…");
   window.location.href = "/home.html";
 }
 
-async function do_register() {
+async function goreg() {
   const username = pick("reg_user");
   const password = document.getElementById("reg_pwd").value;
   const again = document.getElementById("reg_pwd2").value;
   const code = pick("reg_code");
   if (password !== again) {
-    set_msg("两次输入的密码不一样", true);
+    showmsg("两次输入的密码不一样", true);
     return;
   }
   if (!code) {
-    set_msg("请填写右边的验证码", true);
+    showmsg("请填写右边的验证码", true);
     return;
   }
-  const res = await api_post("/api/register", {
+  const res = await postapi("/api/register", {
     username: username,
     password: password,
-    captcha_id: captcha_id,
+    yzm_id: yzm_id,
     captcha_code: code
   });
   if (!res.ok) {
-    set_msg(res.message, true);
+    showmsg(res.message, true);
     document.getElementById("reg_code").value = "";
-    load_captcha();
+    loadyzm();
     return;
   }
   // 注册完直接切回登录，用户名帮人填好，省得再敲一遍
-  set_msg("注册成功，请用新账号登录");
+  showmsg("注册成功，请用新账号登录");
   document.getElementById("login_user").value = username;
   document.getElementById("login_pwd").value = "";
   document.getElementById("reg_pwd").value = "";
   document.getElementById("reg_pwd2").value = "";
-  switch_tab("login");
-  set_msg("注册成功，请用新账号登录");
+  switchtab("login");
+  showmsg("注册成功，请用新账号登录");
 }
 
 window.addEventListener("DOMContentLoaded", function () {
   document.querySelectorAll(".captcha_img").forEach(function (box) {
-    box.addEventListener("click", load_captcha);
+    box.addEventListener("click", loadyzm);
   });
   document.querySelectorAll(".auth_tab").forEach(function (tab) {
     tab.addEventListener("click", function () {
-      switch_tab(tab.dataset.tab);
+      switchtab(tab.dataset.tab);
     });
   });
-  document.getElementById("btn_login").addEventListener("click", do_login);
-  document.getElementById("btn_register").addEventListener("click", do_register);
+  document.getElementById("btn_login").addEventListener("click", gologin);
+  document.getElementById("btn_register").addEventListener("click", goreg);
   document.getElementById("login_code").addEventListener("keydown", function (ev) {
     if (ev.key === "Enter") {
-      do_login();
+      gologin();
     }
   });
   document.getElementById("reg_code").addEventListener("keydown", function (ev) {
     if (ev.key === "Enter") {
-      do_register();
+      goreg();
     }
   });
-  load_captcha();
+  loadyzm();
 });

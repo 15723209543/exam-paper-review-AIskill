@@ -1,4 +1,4 @@
-async function api_get(path) {
+async function getapi(path) {
   try {
     const res = await fetch(path, { credentials: "same-origin" });
     return await res.json();
@@ -7,7 +7,7 @@ async function api_get(path) {
   }
 }
 
-async function api_post(path, data) {
+async function postapi(path, data) {
   try {
     const res = await fetch(path, {
       method: "POST",
@@ -22,7 +22,7 @@ async function api_post(path, data) {
   }
 }
 
-let toast_timer = null;
+let toasttime = null;
 
 function toast(message, is_fail) {
   let box = document.querySelector(".toast");
@@ -34,8 +34,8 @@ function toast(message, is_fail) {
   box.textContent = message;
   box.className = "toast show" + (is_fail ? " fail" : "");
   // 手快点两次也不会叠在一起
-  clearTimeout(toast_timer);
-  toast_timer = setTimeout(function () {
+  clearTimeout(toasttime);
+  toasttime = setTimeout(function () {
     box.className = "toast";
   }, 2600);
 }
@@ -46,7 +46,7 @@ function sleep(ms) {
   });
 }
 
-function make_el(tag, class_name, text) {
+function mkel(tag, class_name, text) {
   const node = document.createElement(tag);
   if (class_name) {
     node.className = class_name;

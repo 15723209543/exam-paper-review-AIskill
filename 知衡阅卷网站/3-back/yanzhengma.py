@@ -10,35 +10,35 @@ _lock = threading.Lock()
 ALIVE_SECONDS = 300
 
 
-def _drop_expired():
+def dropold():
     now = time.time()
     for key in list(_store.keys()):
         if _store[key]["time"] + ALIVE_SECONDS < now:
             _store.pop(key, None)
 
 
-def new_yanzhengma():
+def newyzm():
     code = "".join(random.choice(LETTERS) for _ in range(4))
     cid = secrets.token_hex(8)
     with _lock:
-        _drop_expired()
+        dropold()
         _store[cid] = {"code": code, "time": time.time()}
-    return cid, _draw_svg(code)
+    return cid, drawsvg(code)
 
 
-def check_yanzhengma(cid, answer):
+def checkyzm(cid, answer):
     if not cid or not answer:
         return False
     with _lock:
-        _drop_expired()
-        # pop 出来就没了，同一个码只能用一次
+        dropold()
+        # 这里试过：pop 出来就没了，同一个码用第二次会失败
         item = _store.pop(cid, None)
     if item is None:
         return False
     return item["code"].upper() == str(answer).strip().upper()
 
 
-def _draw_svg(code):
+def drawsvg(code):
     width = 132
     height = 46
     parts = [

@@ -41,7 +41,7 @@ CONTENT_TYPES = {
 }
 
 
-def make_session(username):
+def newsession(username):
     # 登录成功后发一串随机 token，存内存里
     token = secrets.token_hex(24)
     with session_lock:
@@ -50,7 +50,7 @@ def make_session(username):
 
 
 # 拿 cookie 里的 token 换用户名，续期也顺手做了
-def read_session(token):
+def getsession(token):
     if not token:
         return None
     with session_lock:
@@ -65,7 +65,7 @@ def read_session(token):
         return item["username"]
 
 
-def drop_session(token):
+def dropsession(token):
     with session_lock:
         sessions.pop(token, None)
 
@@ -115,10 +115,10 @@ class Handler(BaseHTTPRequestHandler):
         return ""
 
     def current_user(self):
-        name = read_session(self.cookie_token())
+        name = getsession(self.cookie_token())
         if name is None:
             return None
-        info = user_store.user_info(name)
+        info = user_store.userinfo(name)
         return info
 
     def set_login_cookie(self, token):
@@ -158,7 +158,7 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         if path == "/api/captcha":
-            cid, svg = yanzhengma.new_yanzhengma()
+            cid, svg = yanzhengma.newyzm()
             self.send_json({"ok": True, "id": cid, "svg": svg})
             return
         if path == "/api/me":
@@ -169,7 +169,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_ok(user=user)
             return
         if path == "/api/modules":
-            demo = demo_store.load_demo()
+            demo = demo_store.loaddemo()
             self.send_ok(demo=demo)
             return
         if path == "/api/uploads":
@@ -177,18 +177,18 @@ class Handler(BaseHTTPRequestHandler):
             if user is None:
                 self.send_json({"ok": False, "message": "还没有登录"}, 401)
                 return
-            self.send_ok(files=upload_store.list_uploads())
+            self.send_ok(files=upload_store.listupfiles())
             return
         if path == "/api/uploads/datasets":
             user = self.current_user()
             if user is None:
                 self.send_json({"ok": False, "message": "还没有登录"}, 401)
                 return
-            self.send_ok(datasets=upload_store.list_datasets())
+            self.send_ok(datasets=upload_store.listsets())
             return
         if path == "/api/report":
             key = (query.get("key") or [""])[0]
-            text = demo_store.get_report(key)
+            text = demo_store.getreport(key)
             if text is None:
                 self.send_fail("没有找到这份报告", 404)
                 return
@@ -213,7 +213,7 @@ class Handler(BaseHTTPRequestHandler):
             if user.get("role") != "admin":
                 self.send_json({"ok": False, "message": "只有管理员可以查看用户列表"}, 403)
                 return
-            self.send_ok(users=user_store.list_users())
+            self.send_ok(users=user_store.listusers())
             return
         if path == "/api/admin/samples":
             user = self.current_user()
@@ -223,7 +223,7 @@ class Handler(BaseHTTPRequestHandler):
             if user.get("role") != "admin":
                 self.send_json({"ok": False, "message": "只有管理员可以查看内置样例"}, 403)
                 return
-            self.send_ok(samples=demo_store.list_samples())
+            self.send_ok(samples=demo_store.listsamples())
             return
 
         if path.startswith("/api/"):
@@ -242,7 +242,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/login":
             self.handle_login(body)
         elif path == "/api/logout":
-            drop_session(self.cookie_token())
+            dropsession(self.cookie_token())
             self.send_response(200)
             self.send_header("Set-Cookie", "zh_token=; Path=/; Max-Age=0")
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -274,7 +274,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_fail("接口不存在", 404)
 
     def handle_register(self, body):
-        if not yanzhengma.check_yanzhengma(body.get("captcha_id"), body.get("captcha_code")):
+        if not yanzhengma.checkyzm(body.get("captcha_id"), body.get("captcha_code")):
             self.send_fail("验证码不对，请重新输入")
             return
         error = user_store.register(body.get("username", ""), body.get("password", ""))
@@ -284,17 +284,17 @@ class Handler(BaseHTTPRequestHandler):
         self.send_ok(message="注册成功，请登录")
 
     def handle_login(self, body):
-        if not yanzhengma.check_yanzhengma(body.get("captcha_id"), body.get("captcha_code")):
+        if not yanzhengma.checkyzm(body.get("captcha_id"), body.get("captcha_code")):
             self.send_fail("验证码不对，请重新输入")
             return
         username = (body.get("username") or "").strip()
         password = body.get("password") or ""
-        if not user_store.check_password(username, password):
+        if not user_store.checkpwd(username, password):
             self.send_fail("用户名或密码不正确")
             return
         # 用户名密码过了才发 token
-        token = make_session(username)
-        info = user_store.user_info(username) or {"username": username, "role": "user"}
+        token = newsession(username)
+        info = user_store.userinfo(username) or {"username": username, "role": "user"}
         self.send_response(200)
         self.set_login_cookie(token)
         data = json.dumps({"ok": True, "user": info}, ensure_ascii=False).encode("utf-8")
@@ -308,10 +308,10 @@ class Handler(BaseHTTPRequestHandler):
         if user is None:
             self.send_json({"ok": False, "message": "还没有登录"}, 401)
             return
-        if not yanzhengma.check_yanzhengma(body.get("captcha_id"), body.get("captcha_code")):
+        if not yanzhengma.checkyzm(body.get("captcha_id"), body.get("captcha_code")):
             self.send_fail("验证码不对，请重新输入")
             return
-        error = user_store.change_password(
+        error = user_store.changepwd(
             user["username"], body.get("old_password", ""), body.get("new_password", ""))
         if error:
             self.send_fail(error)
@@ -324,7 +324,7 @@ class Handler(BaseHTTPRequestHandler):
         if user is None or user.get("role") != "admin":
             self.send_json({"ok": False, "message": "只有管理员可以修改用户"}, 403)
             return
-        error = user_store.admin_update_user(
+        error = user_store.adm_update(
             body.get("username", ""),
             (body.get("new_username") or "").strip() or None,
             body.get("new_password") or None,
@@ -339,7 +339,7 @@ class Handler(BaseHTTPRequestHandler):
         if user is None or user.get("role") != "admin":
             self.send_json({"ok": False, "message": "只有管理员可以删除用户"}, 403)
             return
-        error = user_store.admin_delete_user(body.get("username", ""))
+        error = user_store.adm_delete(body.get("username", ""))
         if error:
             self.send_fail(error)
             return
@@ -350,7 +350,7 @@ class Handler(BaseHTTPRequestHandler):
         if user is None or user.get("role") != "admin":
             self.send_json({"ok": False, "message": "只有管理员可以导入样例数据"}, 403)
             return
-        error = demo_store.save_demo(body.get("data"))
+        error = demo_store.savedemo(body.get("data"))
         if error:
             self.send_fail(error)
             return
@@ -362,11 +362,11 @@ class Handler(BaseHTTPRequestHandler):
         if user is None or user.get("role") != "admin":
             self.send_json({"ok": False, "message": "只有管理员可以导入样例数据"}, 403)
             return
-        sample = demo_store.load_sample(body.get("file", ""))
+        sample = demo_store.loadsample(body.get("file", ""))
         if sample is None:
             self.send_fail("5-data 里没有这份样例")
             return
-        error = demo_store.save_demo(sample)
+        error = demo_store.savedemo(sample)
         if error:
             self.send_fail(error)
             return
@@ -378,25 +378,25 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": False, "message": "还没有登录"}, 401)
             return
         name = body.get("name", "")
-        error = upload_store.save_upload(name, body.get("data", ""), user["username"])
+        error = upload_store.saveup(name, body.get("data", ""), user["username"])
         if error:
             self.send_fail(error)
             return
         message = "文件已上传"
         if name.replace("\\", "/").endswith("sample_data.json"):
-            demo_error = demo_store.import_from_upload(name)
+            demo_error = demo_store.importfromup(name)
             if demo_error:
                 self.send_fail("文件传上去了，但样例数据没用上：" + demo_error)
                 return
             message = "文件已上传，样例数据已切换成这份"
-        self.send_ok(message=message, files=upload_store.list_uploads())
+        self.send_ok(message=message, files=upload_store.listupfiles())
 
     def handle_demo_clear(self, body):
         user = self.current_user()
         if user is None or user.get("role") != "admin":
             self.send_json({"ok": False, "message": "只有管理员可以清除样例数据"}, 403)
             return
-        demo_store.clear_demo()
+        demo_store.cleardemo()
         self.send_ok(message="已清除导入的样例数据")
 
     def handle_upload_delete(self, body):
@@ -405,15 +405,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": False, "message": "还没有登录"}, 401)
             return
         name = body.get("name", "")
-        owner = upload_store.get_owner(name)
+        owner = upload_store.getowner(name)
         if user.get("role") != "admin" and owner != user["username"]:
             self.send_json({"ok": False, "message": "只能删除自己上传的资料"}, 403)
             return
-        error = upload_store.delete_upload(name)
+        error = upload_store.delup(name)
         if error:
             self.send_fail(error)
             return
-        self.send_ok(message="文件已删除", files=upload_store.list_uploads())
+        self.send_ok(message="文件已删除", files=upload_store.listupfiles())
 
     def handle_upload_clear(self, body):
         # 一键清空 uploads，只有管理员能动
@@ -421,7 +421,7 @@ class Handler(BaseHTTPRequestHandler):
         if user is None or user.get("role") != "admin":
             self.send_json({"ok": False, "message": "只有管理员可以清空上传的资料"}, 403)
             return
-        upload_store.clear_uploads()
+        upload_store.clearup()
         self.send_ok(message="上传的资料已清空", files=[])
 
     def handle_upload_use(self, body):
@@ -431,17 +431,17 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": False, "message": "还没有登录"}, 401)
             return
         rel = body.get("file", "")
-        error = demo_store.import_from_upload(rel)
+        error = demo_store.importfromup(rel)
         if error:
             self.send_fail(error)
             return
-        demo = demo_store.load_demo() or {}
+        demo = demo_store.loaddemo() or {}
         student = (demo.get("meta") or {}).get("student", "")
         self.send_ok(message="已切换到 " + student)
 
 
-def pick_port(start):
-    # 8765 被占了就往后一个个试
+def pickport(start):
+    # 这里测过，8765 被占了会往后一个个试
     for port in range(start, start + 30):
         with socket.socket() as probe:
             try:
@@ -454,10 +454,10 @@ def pick_port(start):
 
 def run(port=None, open_browser=True):
     user_store.ensure_admin()
-    upload_store.ensure_default_files()
+    upload_store.adddefaults()
     if port is None:
         port = int(os.environ.get("ZH_PORT") or DEFAULT_PORT)
-    port = pick_port(port)
+    port = pickport(port)
     httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     url = "http://127.0.0.1:%d/login.html" % port
     print("知衡阅卷 已启动: " + url)

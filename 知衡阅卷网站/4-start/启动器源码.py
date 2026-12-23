@@ -5,14 +5,14 @@ import sys
 from pathlib import Path
 
 
-def app_root():
+def approot():
     # 打成 exe 以后，exe 在 4-start 里，根目录是它的上一级
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent.parent
     return Path(__file__).resolve().parent.parent
 
 
-ROOT = app_root()
+ROOT = approot()
 BACK_DIR = ROOT / "3-back"
 os.environ["ZH_APP_ROOT"] = str(ROOT)
 
