@@ -56,7 +56,7 @@ async function gologin() {
   const res = await postapi("/api/login", {
     username: username,
     password: password,
-    yzm_id: yzm_id,
+    captcha_id: yzm_id,
     captcha_code: code
   });
   if (!res.ok) {
@@ -86,7 +86,7 @@ async function goreg() {
   const res = await postapi("/api/register", {
     username: username,
     password: password,
-    yzm_id: yzm_id,
+    captcha_id: yzm_id,
     captcha_code: code
   });
   if (!res.ok) {

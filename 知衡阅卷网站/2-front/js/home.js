@@ -683,7 +683,7 @@ function mkpwdform(body) {
     const res = await postapi("/api/password", {
       old_password: old_pwd,
       new_password: new_pwd,
-      yzm_id: slot.dataset.cid,
+      captcha_id: slot.dataset.cid,
       captcha_code: code_input.value.trim()
     });
     if (!res.ok) {
